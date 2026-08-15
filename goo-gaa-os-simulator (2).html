@@ -1,0 +1,3859 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Goo-GaA OS Simulator</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    background: linear-gradient(145deg, #0a0a0f 0%, #1a1a2e 50%, #0f0f1a 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    overflow: hidden;
+    color: #fff;
+  }
+
+  .title {
+    color: #e0e0e0;
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 16px;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+  .title span { color: #4285f4; font-weight: 700; }
+
+  .phone {
+    width: 320px;
+    height: 680px;
+    background: linear-gradient(160deg, #f5f5f7 0%, #e8e8ec 40%, #d0d0d6 100%);
+    border-radius: 44px;
+    padding: 12px;
+    box-shadow:
+      0 0 0 2px #c0c0c8,
+      0 0 0 4px #a8a8b0,
+      0 25px 60px rgba(0,0,0,0.55),
+      inset 0 1px 0 rgba(255,255,255,0.8);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .phone::before {
+    content: '';
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90px;
+    height: 22px;
+    background: #111;
+    border-radius: 12px;
+    z-index: 100;
+  }
+
+  .phone::after {
+    content: '';
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 110px;
+    height: 4px;
+    background: #333;
+    border-radius: 4px;
+    z-index: 100;
+  }
+
+  .btn-vol {
+    position: absolute;
+    left: -3px;
+    width: 3px;
+    background: #b0b0b8;
+    border-radius: 2px 0 0 2px;
+  }
+  .btn-vol.up { top: 120px; height: 36px; }
+  .btn-vol.down { top: 165px; height: 36px; }
+  .btn-power {
+    position: absolute;
+    right: -3px;
+    top: 140px;
+    width: 3px;
+    height: 55px;
+    background: #b0b0b8;
+    border-radius: 0 2px 2px 0;
+  }
+
+  .screen {
+    width: 100%;
+    height: 100%;
+    background: #000;
+    border-radius: 34px;
+    overflow: hidden;
+    position: relative;
+    isolation: isolate;
+  }
+
+  .status-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 36px;
+    padding: 10px 22px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    z-index: 50;
+    color: #fff;
+    pointer-events: none;
+  }
+  .status-icons {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .status-icons svg { width: 16px; height: 16px; fill: currentColor; }
+
+  .view {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s;
+  }
+  .view.active { display: flex; }
+
+  /* ===== LOCK SCREEN ===== */
+  #lockScreen {
+    background: linear-gradient(160deg, #1a237e 0%, #283593 40%, #3949ab 100%);
+    justify-content: space-between;
+    padding: 60px 0 0;
+    z-index: 60;
+    cursor: grab;
+  }
+  #lockScreen.dragging { cursor: grabbing; transition: none; }
+
+  .lock-time {
+    text-align: center;
+    margin-top: 40px;
+    pointer-events: none;
+  }
+  .lock-time .big {
+    font-size: 72px;
+    font-weight: 200;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+  .lock-time .date {
+    font-size: 18px;
+    opacity: 0.9;
+    margin-top: 8px;
+  }
+
+  .lock-bottom {
+    text-align: center;
+    padding-bottom: 50px;
+    pointer-events: none;
+  }
+  .lock-hint {
+    font-size: 14px;
+    opacity: 0.7;
+    margin-bottom: 16px;
+  }
+  .swipe-indicator {
+    width: 40px;
+    height: 40px;
+    margin: 0 auto;
+    border: 2px solid rgba(255,255,255,0.45);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: bounce 1.6s infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); opacity: 0.7; }
+    50% { transform: translateY(-10px); opacity: 1; }
+  }
+
+  /* ===== HOME ===== */
+  #homeScreen {
+    background: #0d47a1;
+  }
+  .wallpaper {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(66,133,244,0.45) 0%, transparent 50%),
+      radial-gradient(ellipse at 70% 80%, rgba(52,168,83,0.3) 0%, transparent 50%),
+      linear-gradient(160deg, #0d47a1, #1565c0, #1976d2);
+  }
+  .home-content {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 48px 16px 20px;
+  }
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px 12px;
+    padding: 10px 4px;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 0.12s;
+  }
+  .app:active { transform: scale(0.88); }
+  .app-icon {
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    position: relative;
+    overflow: hidden;
+  }
+  .app-icon::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 40%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.25), transparent);
+  }
+  .app-name {
+    font-size: 11px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    max-width: 64px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dock {
+    margin-top: auto;
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(20px);
+    border-radius: 22px;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-around;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+  .dock .app-icon { width: 50px; height: 50px; border-radius: 12px; }
+
+  /* ===== APP COMMON ===== */
+  .app-header {
+    padding: 44px 16px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(0,0,0,0.35);
+    backdrop-filter: blur(12px);
+    flex-shrink: 0;
+  }
+  .back-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .back-btn:active { background: rgba(255,255,255,0.3); }
+  .app-title { font-size: 18px; font-weight: 600; }
+  .app-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Messages */
+  #messagesApp { background: #121212; }
+  .msg-list { display: flex; flex-direction: column; gap: 8px; }
+  .msg-item {
+    background: #1e1e1e;
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    cursor: pointer;
+  }
+  .msg-item:active { background: #2a2a2a; }
+  .msg-avatar {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 600; font-size: 16px; flex-shrink: 0;
+  }
+  .msg-info { flex: 1; min-width: 0; }
+  .msg-name { font-weight: 600; font-size: 15px; }
+  .msg-preview { font-size: 13px; color: #aaa; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msg-time { font-size: 11px; color: #888; flex-shrink: 0; }
+
+  /* Chat view */
+  #chatView {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    inset: 0;
+    background: #121212;
+    z-index: 10;
+  }
+  #chatView.active { display: flex; }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bubble {
+    max-width: 75%;
+    padding: 10px 14px;
+    border-radius: 18px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .bubble.them {
+    background: #2a2a2a;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .bubble.me {
+    background: #4285f4;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .chat-input-bar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px 20px;
+    background: #1a1a1a;
+    align-items: center;
+  }
+  .chat-input {
+    flex: 1;
+    background: #2a2a2a;
+    border: none;
+    border-radius: 20px;
+    padding: 10px 16px;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+  }
+  .send-btn {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #4285f4;
+    border: none;
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .send-btn:active { transform: scale(0.9); }
+
+  /* Phone */
+  #phoneApp { background: #121212; }
+  .dialer-display {
+    text-align: center;
+    padding: 16px 20px 8px;
+    font-size: 28px;
+    letter-spacing: 2px;
+    min-height: 50px;
+    color: #fff;
+    word-break: break-all;
+  }
+  .dial-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 0 28px 12px;
+  }
+  .dial-key {
+    height: 56px;
+    border-radius: 50%;
+    background: #2a2a2a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 22px;
+  }
+  .dial-key:active { background: #4285f4; }
+  .dial-key small { font-size: 9px; color: #888; letter-spacing: 1px; }
+  .call-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 30px;
+    padding-bottom: 16px;
+  }
+  .call-btn {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: #34a853;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    cursor: pointer;
+  }
+  .call-btn:active { transform: scale(0.9); }
+  .del-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: #333;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  /* Camera */
+  #cameraApp { background: #000; overflow: hidden; }
+  .camera-view {
+    flex: 1;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    min-height: 0;
+  }
+  #cameraVideo {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: cover;
+    display: none;
+    transform: scaleX(-1);
+    background: #000;
+    pointer-events: none;
+  }
+  #cameraVideo.active { display: block; }
+  .camera-placeholder {
+    text-align: center;
+    padding: 20px;
+    display: none;
+  }
+  .camera-placeholder.active { display: block; }
+  .camera-placeholder .lens {
+    width: 100px; height: 100px;
+    border: 3px solid #4285f4;
+    border-radius: 50%;
+    margin: 0 auto 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+  }
+  .perm-box {
+    background: #1e1e1e;
+    border-radius: 16px;
+    padding: 22px 18px;
+    max-width: 260px;
+    text-align: center;
+  }
+  .perm-box h3 {
+    font-size: 16px;
+    margin-bottom: 8px;
+  }
+  .perm-box p {
+    font-size: 13px;
+    color: #aaa;
+    line-height: 1.4;
+    margin-bottom: 18px;
+  }
+  .perm-btns {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  .perm-btn {
+    padding: 10px 18px;
+    border-radius: 20px;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .perm-btn.allow {
+    background: #4285f4;
+    color: #fff;
+  }
+  .perm-btn.deny {
+    background: #333;
+    color: #ccc;
+  }
+  .perm-btn:active { transform: scale(0.95); }
+  .camera-controls {
+    padding: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 36px;
+    background: #111;
+  }
+  .shutter {
+    width: 66px; height: 66px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .shutter.disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .shutter-inner {
+    width: 52px; height: 52px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.1s;
+  }
+  .shutter:active .shutter-inner { transform: scale(0.82); }
+  .cam-btn {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #333;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .flash-overlay {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .flash-overlay.active { animation: flashAnim 0.25s; }
+  @keyframes flashAnim {
+    0% { opacity: 0.85; }
+    100% { opacity: 0; }
+  }
+  .photo-count {
+    position: absolute;
+    top: 50px;
+    right: 16px;
+    background: rgba(0,0,0,0.5);
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    z-index: 15;
+  }
+  #captureCanvas { display: none; }
+
+  /* Gallery */
+  #galleryApp { background: #121212; }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+  .gallery-item {
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+    cursor: pointer;
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+  }
+  .gallery-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .gallery-item:active { opacity: 0.7; }
+  .empty-gallery {
+    text-align: center;
+    color: #666;
+    padding: 40px 20px;
+    font-size: 14px;
+  }
+  /* Fullscreen photo view */
+  #photoViewer {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: #000;
+    z-index: 30;
+    flex-direction: column;
+  }
+  #photoViewer.active { display: flex; }
+  #photoViewer img {
+    flex: 1;
+    width: 100%;
+    object-fit: contain;
+  }
+  .viewer-bar {
+    padding: 12px 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #111;
+  }
+
+  /* Browser */
+  #browserApp { background: #121212; }
+  .browser-bar {
+    background: #1e1e1e;
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .browser-url {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+  }
+  .browser-content {
+    background: #1e1e1e;
+    border-radius: 14px;
+    padding: 24px 18px;
+    min-height: 280px;
+  }
+  .browser-logo {
+    text-align: center;
+    margin: 20px 0 24px;
+  }
+  .browser-logo h1 {
+    font-size: 34px;
+    font-weight: 300;
+    letter-spacing: -1px;
+  }
+  .browser-logo h1 span { color: #4285f4; font-weight: 600; }
+  .search-box {
+    background: #2a2a2a;
+    border-radius: 24px;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .search-box input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 15px;
+    outline: none;
+  }
+  .search-results {
+    margin-top: 20px;
+    display: none;
+  }
+  .search-results.active { display: block; }
+  .result-item {
+    padding: 12px 0;
+    border-bottom: 1px solid #2a2a2a;
+  }
+  .result-item h4 { font-size: 14px; color: #8ab4f8; margin-bottom: 4px; }
+  .result-item p { font-size: 12px; color: #aaa; }
+
+  /* Settings */
+  #settingsApp { background: #121212; }
+  .setting-group {
+    background: #1e1e1e;
+    border-radius: 14px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .setting-item {
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #2a2a2a;
+    cursor: pointer;
+  }
+  .setting-item:last-child { border-bottom: none; }
+  .setting-item:active { background: #2a2a2a; }
+  .setting-left { display: flex; align-items: center; gap: 12px; }
+  .setting-icon {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+  .toggle {
+    width: 46px; height: 26px;
+    background: #444;
+    border-radius: 13px;
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: #4285f4; }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 22px; height: 22px;
+    background: #fff;
+    border-radius: 50%;
+    top: 2px; left: 2px;
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(20px); }
+
+  /* About */
+  #aboutApp { background: #121212; }
+  .about-content { text-align: center; padding: 24px 16px; }
+  .about-logo {
+    width: 76px; height: 76px;
+    background: linear-gradient(135deg, #4285f4, #34a853);
+    border-radius: 18px;
+    margin: 0 auto 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 34px;
+    font-weight: 700;
+    box-shadow: 0 8px 24px rgba(66,133,244,0.4);
+  }
+  .about-content h2 { font-size: 20px; margin-bottom: 4px; }
+  .about-content p { color: #aaa; font-size: 13px; line-height: 1.5; margin-bottom: 6px; }
+  .version {
+    display: inline-block;
+    background: #1e1e1e;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    margin-top: 14px;
+    color: #4285f4;
+  }
+  .update-box {
+    margin-top: 22px;
+    background: #1e1e1e;
+    border-radius: 16px;
+    padding: 16px;
+    text-align: left;
+  }
+  .update-box.done {
+    border: 1px solid rgba(52,168,83,0.4);
+  }
+  .update-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .update-desc {
+    font-size: 12px;
+    color: #aaa;
+    line-height: 1.4;
+    margin-bottom: 14px;
+  }
+  .update-btn {
+    width: 100%;
+    border: none;
+    background: #4285f4;
+    color: #fff;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 12px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .update-btn:active { transform: scale(0.98); }
+  .update-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .update-progress-wrap { margin-top: 12px; }
+  .update-progress-bar {
+    height: 6px;
+    background: #333;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .update-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #4285f4, #34a853);
+    border-radius: 3px;
+    transition: width 0.25s;
+  }
+  .update-progress-text {
+    font-size: 11px;
+    color: #888;
+    margin-top: 6px;
+    text-align: center;
+  }
+
+  /* AI Assistant */
+  #aiApp { background: #0d1117; }
+  .ai-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ai-bubble {
+    max-width: 85%;
+    padding: 12px 14px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .ai-bubble.bot {
+    background: #1e2430;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .ai-bubble.user {
+    background: #4285f4;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .ai-input-bar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px 20px;
+    background: #161b22;
+    align-items: center;
+  }
+  .ai-input {
+    flex: 1;
+    background: #21262d;
+    border: none;
+    border-radius: 20px;
+    padding: 10px 16px;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+  }
+  .ai-send {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #4285f4;
+    border: none;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  /* Notes */
+  #notesApp { background: #121212; }
+  .notes-header-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .notes-action-btn {
+    background: rgba(255,255,255,0.12);
+    border: none;
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .notes-action-btn:active { background: rgba(255,255,255,0.25); }
+  .notes-action-btn.primary {
+    background: #4285f4;
+  }
+  .notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .note-card {
+    background: #1e1e1e;
+    border-radius: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    border-left: 3px solid #fbbc04;
+  }
+  .note-card:active { background: #2a2a2a; }
+  .note-card-title {
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .note-card-preview {
+    font-size: 13px;
+    color: #aaa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .note-card-time {
+    font-size: 11px;
+    color: #666;
+    margin-top: 6px;
+  }
+  .notes-empty {
+    text-align: center;
+    color: #666;
+    padding: 40px 20px;
+    font-size: 14px;
+  }
+  .notes-fab {
+    position: absolute;
+    bottom: 24px;
+    right: 20px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #fbbc04;
+    color: #222;
+    border: none;
+    font-size: 28px;
+    font-weight: 300;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(251,188,4,0.4);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .notes-fab:active { transform: scale(0.92); }
+  #notesEditor {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    inset: 0;
+    background: #121212;
+    z-index: 10;
+  }
+  #notesEditor.active { display: flex; }
+  .note-title-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #2a2a2a;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 600;
+    padding: 12px 16px;
+    outline: none;
+  }
+  .note-title-input::placeholder { color: #555; }
+  .note-body-input {
+    flex: 1;
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: #e0e0e0;
+    font-size: 15px;
+    line-height: 1.55;
+    padding: 16px;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+  }
+  .note-body-input::placeholder { color: #555; }
+  .notes-editor-footer {
+    padding: 10px 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1a1a1a;
+    font-size: 12px;
+    color: #888;
+  }
+  .note-delete-btn {
+    background: transparent;
+    border: none;
+    color: #ea4335;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 6px 10px;
+  }
+
+  /* App Store */
+  #storeApp { background: #0d1117; }
+  .store-loading {
+    position: absolute;
+    inset: 0;
+    background: #0d1117;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    transition: opacity 0.4s, transform 0.5s;
+  }
+  .store-loading.hide {
+    opacity: 0;
+    transform: scale(1.05);
+    pointer-events: none;
+  }
+  .store-spinner {
+    width: 48px;
+    height: 48px;
+    border: 3px solid #333;
+    border-top-color: #34a853;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 18px;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .store-loading-text {
+    font-size: 14px;
+    color: #aaa;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .store-loading-text strong {
+    color: #34a853;
+    display: block;
+    margin-top: 4px;
+  }
+  .store-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    transform: translateY(30px) scale(0.96);
+    transition: opacity 0.45s, transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .store-content.ready {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .store-banner {
+    background: linear-gradient(135deg, #1a237e, #0d47a1 50%, #1565c0);
+    padding: 16px;
+    margin: -16px -16px 16px;
+    border-radius: 0 0 18px 18px;
+  }
+  .store-banner h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .store-banner p { font-size: 12px; color: rgba(255,255,255,0.7); }
+  .store-app-card {
+    background: #1e1e1e;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .store-app-icon {
+    width: 54px; height: 54px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+    flex-shrink: 0;
+  }
+  .store-app-info { flex: 1; min-width: 0; }
+  .store-app-name { font-weight: 600; font-size: 15px; }
+  .store-app-desc { font-size: 12px; color: #888; margin-top: 2px; }
+  .store-app-meta { font-size: 11px; color: #666; margin-top: 4px; }
+  .install-btn {
+    padding: 8px 14px;
+    border-radius: 18px;
+    border: none;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    background: #34a853;
+    color: #fff;
+    flex-shrink: 0;
+    min-width: 76px;
+  }
+  .install-btn:active { transform: scale(0.95); }
+  .install-btn.installed { background: #333; color: #aaa; }
+  .install-btn.installing { background: #2a2a2a; color: #34a853; pointer-events: none; }
+
+  /* Calculator */
+  #calcApp { background: #121212; }
+  .calc-display {
+    padding: 20px 18px 10px;
+    text-align: right;
+    min-height: 88px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .calc-expr { font-size: 13px; color: #888; min-height: 18px; word-break: break-all; }
+  .calc-result { font-size: 40px; font-weight: 300; word-break: break-all; }
+  .calc-pad {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 10px 14px 18px;
+  }
+  .calc-key {
+    height: 52px;
+    border-radius: 50%;
+    border: none;
+    background: #2a2a2a;
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+  }
+  .calc-key:active { background: #444; }
+  .calc-key.op { background: #4285f4; }
+  .calc-key.eq { background: #34a853; }
+  .calc-key.fn { background: #3c4043; color: #aaa; font-size: 15px; }
+
+  /* Weather */
+  #weatherApp { background: linear-gradient(180deg, #1a237e 0%, #283593 40%, #1565c0 100%); }
+  .weather-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    text-align: center;
+  }
+  .weather-city { font-size: 20px; font-weight: 500; }
+  .weather-icon { font-size: 68px; margin: 10px 0; }
+  .weather-temp { font-size: 58px; font-weight: 200; line-height: 1; }
+  .weather-desc { font-size: 15px; opacity: 0.85; margin-top: 6px; }
+  .weather-details {
+    display: flex;
+    gap: 20px;
+    margin-top: 24px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 14px 20px;
+  }
+  .weather-detail { text-align: center; }
+  .weather-detail .val { font-size: 16px; font-weight: 600; }
+  .weather-detail .lbl { font-size: 11px; opacity: 0.7; margin-top: 2px; }
+  .weather-refresh {
+    margin-top: 20px;
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* Clock (v2) */
+  #clockApp { background: #0f0f12; }
+  .clock-big {
+    text-align: center;
+    padding: 28px 16px 12px;
+    font-size: 52px;
+    font-weight: 200;
+    letter-spacing: -1px;
+  }
+  .clock-date-line {
+    text-align: center;
+    color: #888;
+    font-size: 14px;
+    margin-bottom: 20px;
+  }
+  .stopwatch-box {
+    margin: 0 16px;
+    background: #1a1a1e;
+    border-radius: 16px;
+    padding: 18px;
+    text-align: center;
+  }
+  .stopwatch-time {
+    font-size: 36px;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 14px;
+  }
+  .stopwatch-btns {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  .sw-btn {
+    border: none;
+    border-radius: 20px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #333;
+    color: #fff;
+  }
+  .sw-btn.go { background: #34a853; }
+  .sw-btn.stop { background: #ea4335; }
+
+  /* Calendar (v2) */
+  #calendarApp { background: #121212; }
+  .cal-month-title {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 8px 0 12px;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    padding: 0 8px 16px;
+  }
+  .cal-dow {
+    text-align: center;
+    font-size: 11px;
+    color: #888;
+    padding: 6px 0;
+  }
+  .cal-day {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    border-radius: 50%;
+    color: #ddd;
+  }
+  .cal-day.other { color: #444; }
+  .cal-day.today {
+    background: #4285f4;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* Music (v2) */
+  #musicApp { background: #121212; }
+  .music-art {
+    width: 160px;
+    height: 160px;
+    margin: 20px auto 16px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #4285f4, #ea4335, #fbbc04);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 56px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  }
+  .music-title { text-align: center; font-size: 18px; font-weight: 600; }
+  .music-artist { text-align: center; font-size: 13px; color: #888; margin: 4px 0 20px; }
+  .music-progress {
+    height: 4px;
+    background: #333;
+    border-radius: 2px;
+    margin: 0 24px 8px;
+    overflow: hidden;
+  }
+  .music-progress-fill {
+    height: 100%;
+    width: 35%;
+    background: #fff;
+    border-radius: 2px;
+  }
+  .music-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 28px;
+    padding: 16px;
+  }
+  .music-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: #2a2a2a;
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .music-btn.play {
+    width: 64px;
+    height: 64px;
+    background: #fff;
+    color: #111;
+    font-size: 24px;
+  }
+
+  /* Restart app */
+  #restartApp { background: #0a0a0a; }
+  .restart-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+  }
+  .restart-icon { font-size: 48px; margin-bottom: 16px; }
+  .restart-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+  .restart-desc { font-size: 13px; color: #888; margin-bottom: 28px; line-height: 1.4; }
+  .restart-btn {
+    background: #ea4335;
+    color: #fff;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 24px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .restart-btn:active { transform: scale(0.95); }
+  .restart-loading {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+  }
+  .restart-loading.active { display: flex; }
+  .restart-main.hide { display: none; }
+
+  /* Boot screen */
+  #bootScreen {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: #000;
+    z-index: 300;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #bootScreen.active { display: flex; }
+  .boot-stars {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .boot-star {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    background: #fff;
+    border-radius: 50%;
+    opacity: 0;
+    animation: starTwinkle 2s ease-in-out infinite;
+  }
+  @keyframes starTwinkle {
+    0%, 100% { opacity: 0.15; transform: scale(1); }
+    50% { opacity: 0.9; transform: scale(1.6); }
+  }
+  .boot-pulse-ring {
+    position: absolute;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(66,133,244,0.5);
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  .boot-pulse-ring.show {
+    animation: bootPulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .boot-pulse-ring.r2 { animation-delay: 0.45s; border-color: rgba(52,168,83,0.4); }
+  .boot-pulse-ring.r3 { animation-delay: 0.9s; border-color: rgba(251,188,4,0.35); }
+  @keyframes bootPulse {
+    0% { opacity: 0.7; transform: scale(0.5); }
+    100% { opacity: 0; transform: scale(2.8); }
+  }
+  .boot-orbit {
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  .boot-orbit.show { opacity: 1; }
+  .boot-orbit-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1.5px solid transparent;
+    border-top-color: #4285f4;
+    border-right-color: #34a853;
+    animation: spin 1.4s linear infinite;
+  }
+  .boot-orbit-ring.slow {
+    inset: 12px;
+    border-top-color: #fbbc04;
+    border-left-color: #ea4335;
+    border-right-color: transparent;
+    animation: spin 2.2s linear infinite reverse;
+  }
+  .boot-orbit-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4285f4;
+    box-shadow: 0 0 12px #4285f4, 0 0 24px rgba(66,133,244,0.5);
+    top: -4px;
+    left: 50%;
+    margin-left: -4px;
+    animation: spin 1.4s linear infinite;
+    transform-origin: 4px 94px;
+  }
+  .boot-glow {
+    position: absolute;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, rgba(66,133,244,0.35) 0%, rgba(52,168,83,0.12) 40%, transparent 70%);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 1.2s, transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    filter: blur(4px);
+  }
+  .boot-glow.show {
+    opacity: 1;
+    transform: scale(1);
+    animation: glowBreathe 2.5s ease-in-out infinite alternate;
+  }
+  @keyframes glowBreathe {
+    from { opacity: 0.7; transform: scale(1); }
+    to { opacity: 1; transform: scale(1.12); }
+  }
+  .boot-logo-wrap {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+  }
+  .boot-logo {
+    font-size: 48px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    opacity: 0;
+    transform: scale(0.5) translateY(20px);
+    filter: blur(8px);
+    transition: all 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    background: linear-gradient(135deg, #4285f4 0%, #fff 45%, #34a853 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+  }
+  .boot-logo.show {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+  .boot-logo .g1 { -webkit-text-fill-color: #4285f4; background: none; }
+  .boot-logo .g2 { -webkit-text-fill-color: #fff; background: none; }
+  .boot-version {
+    margin-top: 12px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.35);
+    opacity: 0;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    transform: translateY(12px);
+    transition: all 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .boot-version.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .boot-tagline {
+    margin-top: 6px;
+    font-size: 11px;
+    color: rgba(66,133,244,0.7);
+    opacity: 0;
+    letter-spacing: 1px;
+    transition: opacity 0.6s;
+  }
+  .boot-tagline.show { opacity: 1; }
+  .boot-bar {
+    position: absolute;
+    bottom: 72px;
+    width: 140px;
+    height: 3px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .boot-bar.show { opacity: 1; }
+  .boot-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #4285f4, #34a853, #fbbc04);
+    background-size: 200% 100%;
+    border-radius: 3px;
+    transition: width 2.4s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: barShimmer 1.5s linear infinite;
+    box-shadow: 0 0 12px rgba(66,133,244,0.6);
+  }
+  @keyframes barShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  .boot-status {
+    position: absolute;
+    bottom: 48px;
+    font-size: 10px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .boot-status.show { opacity: 1; }
+  .boot-flash {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .boot-flash.bang {
+    animation: bootFlash 0.5s ease-out;
+  }
+  @keyframes bootFlash {
+    0% { opacity: 0.35; }
+    100% { opacity: 0; }
+  }
+
+  /* Themes app */
+  #themesApp { background: #0d0d14; }
+  .themes-intro {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 40%, #1a1040 0%, #0d0d14 70%);
+    transition: opacity 0.5s, transform 0.5s;
+  }
+  .themes-intro.hide {
+    opacity: 0;
+    transform: scale(1.08);
+    pointer-events: none;
+  }
+  .themes-intro-logo {
+    font-size: 42px;
+    margin-bottom: 12px;
+    opacity: 0;
+    transform: scale(0.5) rotate(-20deg);
+    transition: all 0.7s cubic-bezier(0.34, 1.5, 0.64, 1);
+  }
+  .themes-intro-logo.show {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  .themes-intro-title {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: all 0.5s 0.25s;
+  }
+  .themes-intro-title.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .themes-intro-title span { color: #c084fc; }
+  .themes-intro-sub {
+    font-size: 12px;
+    color: #888;
+    margin-top: 8px;
+    opacity: 0;
+    transition: opacity 0.4s 0.5s;
+  }
+  .themes-intro-sub.show { opacity: 1; }
+  .themes-particles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .themes-particle {
+    position: absolute;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #c084fc;
+    opacity: 0.5;
+    animation: floatParticle 3s ease-in-out infinite;
+  }
+  @keyframes floatParticle {
+    0%, 100% { transform: translateY(0) scale(1); opacity: 0.3; }
+    50% { transform: translateY(-30px) scale(1.3); opacity: 0.8; }
+  }
+  .themes-load {
+    position: absolute;
+    inset: 0;
+    z-index: 24;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #0d0d14;
+  }
+  .themes-load.active { display: flex; }
+  .themes-load.fadeout {
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+  .themes-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px 20px;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.45s, transform 0.45s;
+  }
+  .themes-body.ready {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .theme-section-title {
+    font-size: 12px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin: 10px 0 10px;
+  }
+  .theme-card {
+    background: #1a1a24;
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .theme-card:active { transform: scale(0.98); }
+  .theme-card.active { border-color: #c084fc; }
+  .theme-preview {
+    height: 88px;
+    position: relative;
+    overflow: hidden;
+  }
+  .theme-preview-icons {
+    position: absolute;
+    bottom: 8px;
+    left: 10px;
+    display: flex;
+    gap: 6px;
+  }
+  .theme-preview-icons span {
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+  .theme-card-info {
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .theme-card-name { font-weight: 600; font-size: 14px; }
+  .theme-card-desc { font-size: 11px; color: #888; margin-top: 2px; }
+  .theme-apply-btn {
+    background: #c084fc;
+    color: #1a1020;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .theme-card.active .theme-apply-btn {
+    background: #333;
+    color: #aaa;
+  }
+
+  /* Toast */
+  .toast {
+    position: absolute;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(30,30,30,0.95);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 200;
+    pointer-events: none;
+    white-space: nowrap;
+    max-width: 90%;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .footer-note {
+    margin-top: 16px;
+    font-size: 12px;
+    color: #666;
+    text-align: center;
+    max-width: 320px;
+  }
+</style>
+</head>
+<body>
+
+<div class="title">📱 <span>Goo-GaA</span> OS Simulator</div>
+
+<div class="phone">
+  <div class="btn-vol up"></div>
+  <div class="btn-vol down"></div>
+  <div class="btn-power"></div>
+
+  <div class="screen" id="screen">
+    <div class="status-bar" id="statusBar">
+      <span class="time" id="clock">09:41</span>
+      <div class="status-icons">
+        <svg viewBox="0 0 24 24"><path d="M12 3C7.5 3 3.7 5.1 1.5 8.2L3.2 9.5C5 6.9 8.3 5.2 12 5.2s7 1.7 8.8 4.3l1.7-1.3C20.3 5.1 16.5 3 12 3z"/><path d="M12 9c-2.7 0-5.1 1.1-6.8 2.9l1.7 1.3c1.3-1.4 3.1-2.2 5.1-2.2s3.8.8 5.1 2.2l1.7-1.3C17.1 10.1 14.7 9 12 9z"/><circle cx="12" cy="17" r="2.5"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM15 19H9V6h6v13z"/></svg>
+      </div>
+    </div>
+
+    <!-- LOCK -->
+    <div class="view active" id="lockScreen">
+      <div class="lock-time">
+        <div class="big" id="lockClock">09:41</div>
+        <div class="date" id="lockDate">Sâmbătă, 15 august</div>
+      </div>
+      <div class="lock-bottom">
+        <div class="lock-hint">Glisează în sus pentru a debloca</div>
+        <div class="swipe-indicator">↑</div>
+      </div>
+    </div>
+
+    <!-- HOME -->
+    <div class="view" id="homeScreen">
+      <div class="wallpaper"></div>
+      <div class="home-content">
+        <div class="app-grid">
+          <div class="app" onclick="openApp('messages')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#34a853,#0f9d58);">💬</div>
+            <div class="app-name">Mesaje</div>
+          </div>
+          <div class="app" onclick="openApp('phone')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#34a853,#0f9d58);">📞</div>
+            <div class="app-name">Telefon</div>
+          </div>
+          <div class="app" onclick="openApp('camera')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#5f6368,#3c4043);">📷</div>
+            <div class="app-name">Cameră</div>
+          </div>
+          <div class="app" onclick="openApp('gallery')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#ea4335,#c5221f);">🖼️</div>
+            <div class="app-name">Galerie</div>
+          </div>
+          <div class="app" onclick="openApp('browser')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#4285f4,#1a73e8);">🌐</div>
+            <div class="app-name">Browser</div>
+          </div>
+          <div class="app" onclick="openApp('settings')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#5f6368,#3c4043);">⚙️</div>
+            <div class="app-name">Setări</div>
+          </div>
+          <div class="app" onclick="openApp('about')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#4285f4,#34a853);">ℹ️</div>
+            <div class="app-name">Despre</div>
+          </div>
+          <div class="app" onclick="openApp('ai')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#fbbc04,#f9ab00);">✨</div>
+            <div class="app-name">Goo AI</div>
+          </div>
+          <div class="app" onclick="openApp('notes')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#fbbc04,#e37400);">📝</div>
+            <div class="app-name">Notițe</div>
+          </div>
+          <div class="app" onclick="openApp('store')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#34a853,#0f9d58);">🛍️</div>
+            <div class="app-name">App Store</div>
+          </div>
+          <div id="installedAppsSlot" style="display:contents;"></div>
+          <div id="v2AppsSlot" style="display:contents;"></div>
+        </div>
+        <div class="dock">
+          <div class="app" onclick="openApp('phone')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#34a853,#0f9d58);">📞</div>
+          </div>
+          <div class="app" onclick="openApp('messages')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#34a853,#0f9d58);">💬</div>
+          </div>
+          <div class="app" onclick="openApp('browser')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#4285f4,#1a73e8);">🌐</div>
+          </div>
+          <div class="app" onclick="openApp('camera')">
+            <div class="app-icon" style="background:linear-gradient(135deg,#5f6368,#3c4043);">📷</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MESSAGES -->
+    <div class="view" id="messagesApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Mesaje</div>
+      </div>
+      <div class="app-body">
+        <div class="msg-list" id="msgList"></div>
+      </div>
+      <!-- Chat overlay -->
+      <div id="chatView">
+        <div class="app-header">
+          <div class="back-btn" onclick="closeChat()">←</div>
+          <div class="app-title" id="chatName">Chat</div>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-bar">
+          <input class="chat-input" id="chatInput" placeholder="Mesaj..." onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="send-btn" onclick="sendChat()">➤</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHONE -->
+    <div class="view" id="phoneApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Telefon</div>
+      </div>
+      <div class="app-body" style="display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:8px;">
+        <div class="dialer-display" id="dialDisplay"></div>
+        <div class="dial-pad">
+          <div class="dial-key" onclick="dial('1')">1</div>
+          <div class="dial-key" onclick="dial('2')">2<small>ABC</small></div>
+          <div class="dial-key" onclick="dial('3')">3<small>DEF</small></div>
+          <div class="dial-key" onclick="dial('4')">4<small>GHI</small></div>
+          <div class="dial-key" onclick="dial('5')">5<small>JKL</small></div>
+          <div class="dial-key" onclick="dial('6')">6<small>MNO</small></div>
+          <div class="dial-key" onclick="dial('7')">7<small>PQRS</small></div>
+          <div class="dial-key" onclick="dial('8')">8<small>TUV</small></div>
+          <div class="dial-key" onclick="dial('9')">9<small>WXYZ</small></div>
+          <div class="dial-key" onclick="dial('*')">*</div>
+          <div class="dial-key" onclick="dial('0')">0<small>+</small></div>
+          <div class="dial-key" onclick="dial('#')">#</div>
+        </div>
+        <div class="call-row">
+          <div style="width:44px"></div>
+          <div class="call-btn" onclick="makeCall()">📞</div>
+          <div class="del-btn" onclick="deleteDigit()">⌫</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CAMERA -->
+    <div class="view" id="cameraApp">
+      <div class="app-header" style="background:transparent;position:absolute;z-index:10;width:100%;">
+        <div class="back-btn" onclick="closeCamera()">←</div>
+        <div class="app-title">Cameră</div>
+      </div>
+      <div class="photo-count" id="photoCount">0 poze</div>
+      <div class="camera-view">
+        <video id="cameraVideo" playsinline webkit-playsinline autoplay muted disablepictureinpicture></video>
+        <canvas id="captureCanvas"></canvas>
+        <div class="camera-placeholder active" id="cameraPlaceholder">
+          <div class="perm-box" id="permBox">
+            <div style="font-size:36px;margin-bottom:10px;">📷</div>
+            <h3>Acces la cameră</h3>
+            <p>Goo-GaA Camera vrea să folosească camera dispozitivului tău pentru a face poze.</p>
+            <div class="perm-btns">
+              <button class="perm-btn deny" onclick="denyCamera()">Nu permite</button>
+              <button class="perm-btn allow" onclick="allowCamera()">Permite</button>
+            </div>
+          </div>
+          <div id="camDenied" style="display:none;text-align:center;">
+            <div class="lens">🚫</div>
+            <div style="margin-bottom:8px;">Camera blocată</div>
+            <div style="font-size:12px;opacity:0.6;margin-bottom:14px;">Permite accesul din setările browserului</div>
+            <button class="perm-btn allow" onclick="allowCamera()">Încearcă din nou</button>
+          </div>
+        </div>
+        <div class="flash-overlay" id="flash"></div>
+      </div>
+      <div class="camera-controls">
+        <div class="cam-btn" onclick="openApp('gallery')">🖼️</div>
+        <div class="shutter disabled" id="shutterBtn" onclick="takePhoto()"><div class="shutter-inner"></div></div>
+        <div class="cam-btn" onclick="switchCamera()">🔄</div>
+      </div>
+    </div>
+
+    <!-- GALLERY -->
+    <div class="view" id="galleryApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Galerie</div>
+      </div>
+      <div class="app-body" style="padding:0;" id="galleryBody">
+        <div class="gallery-grid" id="galleryGrid"></div>
+      </div>
+      <div id="photoViewer">
+        <img id="viewerImg" src="" alt="Poză">
+        <div class="viewer-bar">
+          <div class="back-btn" onclick="closePhotoViewer()">←</div>
+          <span style="font-size:13px;color:#aaa;" id="viewerInfo">Poză</span>
+          <div style="width:36px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BROWSER -->
+    <div class="view" id="browserApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Goo Browser</div>
+      </div>
+      <div class="app-body">
+        <div class="browser-bar">
+          <span>🔒</span>
+          <input class="browser-url" id="browserUrl" value="https://www.goo-gaa.com" readonly>
+        </div>
+        <div class="browser-content">
+          <div class="browser-logo">
+            <h1><span>Goo</span>-GaA</h1>
+            <p style="color:#888;font-size:13px;">Search the universe</p>
+          </div>
+          <div class="search-box">
+            <span>🔍</span>
+            <input type="text" id="searchInput" placeholder="Caută pe Goo-GaA..." onkeydown="if(event.key==='Enter')doSearch()">
+          </div>
+          <div class="search-results" id="searchResults"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="view" id="settingsApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Setări</div>
+      </div>
+      <div class="app-body">
+        <div class="setting-group">
+          <div class="setting-item">
+            <div class="setting-left">
+              <div class="setting-icon" style="background:#4285f4;">📶</div>
+              <span>Wi-Fi</span>
+            </div>
+            <div class="toggle on" onclick="toggleSwitch(this)"></div>
+          </div>
+          <div class="setting-item">
+            <div class="setting-left">
+              <div class="setting-icon" style="background:#34a853;">🔵</div>
+              <span>Bluetooth</span>
+            </div>
+            <div class="toggle" onclick="toggleSwitch(this)"></div>
+          </div>
+          <div class="setting-item">
+            <div class="setting-left">
+              <div class="setting-icon" style="background:#fbbc04;">✈️</div>
+              <span>Mod avion</span>
+            </div>
+            <div class="toggle" onclick="toggleSwitch(this)"></div>
+          </div>
+        </div>
+        <div class="setting-group">
+          <div class="setting-item" onclick="showToast('Luminozitate: 70%')">
+            <div class="setting-left">
+              <div class="setting-icon" style="background:#9c27b0;">🔆</div>
+              <span>Afișaj</span>
+            </div>
+            <span style="color:#888;">›</span>
+          </div>
+          <div class="setting-item" onclick="showToast('Sunet: Normal')">
+            <div class="setting-left">
+              <div class="setting-icon" style="background:#ea4335;">🔊</div>
+              <span>Sunet & vibrații</span>
+            </div>
+            <span style="color:#888;">›</span>
+          </div>
+          <div class="setting-item" onclick="showToast('Baterie: 87% – 6h 20m rămase')">
+            <div class="setting-left">
+              <div class="setting-icon" style="background:#34a853;">🔋</div>
+              <span>Baterie</span>
+            </div>
+            <span style="color:#888;">87%</span>
+          </div>
+        </div>
+        <div class="setting-group">
+          <div class="setting-item" onclick="openApp('about')">
+            <div class="setting-left">
+              <div class="setting-icon" style="background:#4285f4;">ℹ️</div>
+              <span>Despre telefon</span>
+            </div>
+            <span style="color:#888;">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABOUT -->
+    <div class="view" id="aboutApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Despre</div>
+      </div>
+      <div class="app-body">
+        <div class="about-content">
+          <div class="about-logo">G</div>
+          <h2>Goo-GaA mobile</h2>
+          <p id="aboutOsVersion">Goo-GaA OS 1.0</p>
+          <p style="margin-top:14px;">Sistem de operare fictional inspirat de design modern, cu interfață curată și AI integrat.</p>
+          <p>Telefon: Goo-GaA mobile<br>Cameră: Triple lens 50MP<br>Procesor: GooChip X1<br>RAM: 12 GB · Stocare: 256 GB</p>
+          <div class="version" id="aboutBuild">Build 2026.08.15</div>
+
+          <div class="update-box" id="updateBox">
+            <div class="update-title" id="updateTitle">Actualizare disponibilă</div>
+            <div class="update-desc" id="updateDesc">Goo-GaA OS <strong>v2.0</strong> este gata de instalat.</div>
+            <button class="update-btn" id="updateBtn" onclick="startOsUpdate()">Actualizează la v2.0</button>
+            <div class="update-progress-wrap" id="updateProgressWrap" style="display:none;">
+              <div class="update-progress-bar"><div class="update-progress-fill" id="updateProgressFill"></div></div>
+              <div class="update-progress-text" id="updateProgressText">0%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI -->
+    <div class="view" id="aiApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Goo AI</div>
+      </div>
+      <div class="ai-messages" id="aiMessages">
+        <div class="ai-bubble bot">Salut! Sunt Goo AI, asistentul tău pe Goo-GaA OS. Cu ce te pot ajuta?</div>
+      </div>
+      <div class="ai-input-bar">
+        <input class="ai-input" id="aiInput" placeholder="Întreabă ceva..." onkeydown="if(event.key==='Enter')sendAI()">
+        <button class="ai-send" onclick="sendAI()">➤</button>
+      </div>
+    </div>
+
+    <!-- NOTES -->
+    <div class="view" id="notesApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Notițe</div>
+        <div class="notes-header-actions">
+          <button class="notes-action-btn" onclick="showNotesList()" title="Toate notițele">📋</button>
+        </div>
+      </div>
+      <div class="app-body" style="position:relative;padding-bottom:80px;">
+        <div class="notes-list" id="notesList"></div>
+        <button class="notes-fab" onclick="newNote()" title="Notiță nouă">+</button>
+      </div>
+      <!-- Editor -->
+      <div id="notesEditor">
+        <div class="app-header">
+          <div class="back-btn" onclick="showNotesList()" title="Toate notițele">←</div>
+          <div class="app-title">Notiță</div>
+          <div class="notes-header-actions">
+            <button class="notes-action-btn primary" onclick="saveNote()">Salvează</button>
+          </div>
+        </div>
+        <input class="note-title-input" id="noteTitle" placeholder="Titlu" maxlength="80">
+        <textarea class="note-body-input" id="noteBody" placeholder="Scrie aici..."></textarea>
+        <div class="notes-editor-footer">
+          <span id="noteMeta">Notiță nouă</span>
+          <button class="note-delete-btn" id="noteDeleteBtn" onclick="deleteCurrentNote()" style="display:none;">Șterge</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- APP STORE -->
+    <div class="view" id="storeApp">
+      <div class="store-loading" id="storeLoading">
+        <div class="store-spinner"></div>
+        <div class="store-loading-text">
+          Se conectează la
+          <strong>Google Play</strong>
+        </div>
+      </div>
+      <div class="app-header" style="position:relative;z-index:5;">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Goo-GaA Store</div>
+      </div>
+      <div class="app-body" style="padding-top:0;">
+        <div class="store-content" id="storeContent">
+          <div class="store-banner">
+            <h2>🛍️ Goo-GaA Store</h2>
+            <p>Aplicații verificate pentru Goo-GaA OS</p>
+          </div>
+          <div id="storeAppList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CALCULATOR (instalabilă) -->
+    <div class="view" id="calcApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Calculator</div>
+      </div>
+      <div class="calc-display">
+        <div class="calc-expr" id="calcExpr"></div>
+        <div class="calc-result" id="calcResult">0</div>
+      </div>
+      <div class="calc-pad">
+        <button class="calc-key fn" onclick="calcClear()">C</button>
+        <button class="calc-key fn" onclick="calcInput('(')">(</button>
+        <button class="calc-key fn" onclick="calcInput(')')">)</button>
+        <button class="calc-key op" onclick="calcInput('/')">÷</button>
+        <button class="calc-key" onclick="calcInput('7')">7</button>
+        <button class="calc-key" onclick="calcInput('8')">8</button>
+        <button class="calc-key" onclick="calcInput('9')">9</button>
+        <button class="calc-key op" onclick="calcInput('*')">×</button>
+        <button class="calc-key" onclick="calcInput('4')">4</button>
+        <button class="calc-key" onclick="calcInput('5')">5</button>
+        <button class="calc-key" onclick="calcInput('6')">6</button>
+        <button class="calc-key op" onclick="calcInput('-')">−</button>
+        <button class="calc-key" onclick="calcInput('1')">1</button>
+        <button class="calc-key" onclick="calcInput('2')">2</button>
+        <button class="calc-key" onclick="calcInput('3')">3</button>
+        <button class="calc-key op" onclick="calcInput('+')">+</button>
+        <button class="calc-key" onclick="calcInput('0')">0</button>
+        <button class="calc-key" onclick="calcInput('.')">.</button>
+        <button class="calc-key fn" onclick="calcBack()">⌫</button>
+        <button class="calc-key eq" onclick="calcEquals()">=</button>
+      </div>
+    </div>
+
+    <!-- WEATHER (instalabilă) -->
+    <div class="view" id="weatherApp">
+      <div class="app-header" style="background:transparent;">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Vremea</div>
+      </div>
+      <div class="weather-body">
+        <div class="weather-city" id="weatherCity">București</div>
+        <div class="weather-icon" id="weatherIcon">☀️</div>
+        <div class="weather-temp" id="weatherTemp">24°</div>
+        <div class="weather-desc" id="weatherDesc">Însorit</div>
+        <div class="weather-details">
+          <div class="weather-detail">
+            <div class="val" id="weatherHum">45%</div>
+            <div class="lbl">Umiditate</div>
+          </div>
+          <div class="weather-detail">
+            <div class="val" id="weatherWind">12 km/h</div>
+            <div class="lbl">Vânt</div>
+          </div>
+          <div class="weather-detail">
+            <div class="val" id="weatherFeel">26°</div>
+            <div class="lbl">Resimțit</div>
+          </div>
+        </div>
+        <button class="weather-refresh" onclick="refreshWeather()">🔄 Actualizează</button>
+      </div>
+    </div>
+
+    <!-- RESTART APP -->
+    <div class="view" id="restartApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Restart Goo-GaA</div>
+      </div>
+      <div class="restart-body">
+        <div class="restart-main" id="restartMain">
+          <div class="restart-icon">🔄</div>
+          <div class="restart-title">Repornește Goo-GaA OS</div>
+          <div class="restart-desc">Telefonul se va închide și reporni.<br>Toate aplicațiile vor fi închise.</div>
+          <button class="restart-btn" onclick="startRestart()">Repornește acum</button>
+        </div>
+        <div class="restart-loading" id="restartLoading">
+          <div class="store-spinner" style="border-top-color:#ea4335;"></div>
+          <div style="margin-top:16px;font-size:14px;color:#aaa;">Se închide sistemul...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOOT SCREEN -->
+    <div id="bootScreen">
+      <div class="boot-stars" id="bootStars"></div>
+      <div class="boot-glow" id="bootGlow"></div>
+      <div class="boot-pulse-ring" id="bootPulse1"></div>
+      <div class="boot-pulse-ring r2" id="bootPulse2"></div>
+      <div class="boot-pulse-ring r3" id="bootPulse3"></div>
+      <div class="boot-orbit" id="bootOrbit">
+        <div class="boot-orbit-ring"></div>
+        <div class="boot-orbit-ring slow"></div>
+        <div class="boot-orbit-dot"></div>
+      </div>
+      <div class="boot-logo-wrap">
+        <div class="boot-logo" id="bootLogo"><span class="g1">Goo</span><span class="g2">-GaA</span></div>
+        <div class="boot-version" id="bootVersion">v0.1</div>
+        <div class="boot-tagline" id="bootTagline">Powered by imagination</div>
+      </div>
+      <div class="boot-bar" id="bootBar"><div class="boot-bar-fill" id="bootBarFill"></div></div>
+      <div class="boot-status" id="bootStatus">Se pornește sistemul...</div>
+      <div class="boot-flash" id="bootFlash"></div>
+    </div>
+
+    <!-- THEMES -->
+    <div class="view" id="themesApp">
+      <div class="themes-intro" id="themesIntro">
+        <div class="themes-particles" id="themesParticles"></div>
+        <div class="themes-intro-logo" id="themesIntroLogo">🎨</div>
+        <div class="themes-intro-title" id="themesIntroTitle"><span>Themes</span></div>
+        <div class="themes-intro-sub" id="themesIntroSub">Personalizează-ți telefonul</div>
+      </div>
+      <div class="themes-load" id="themesLoad">
+        <div class="store-spinner" style="border-top-color:#c084fc;"></div>
+        <div style="margin-top:16px;font-size:13px;color:#aaa;">Se încarcă temele...</div>
+      </div>
+      <div class="app-header" style="position:relative;z-index:5;">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Themes</div>
+      </div>
+      <div class="themes-body" id="themesBody">
+        <div class="theme-section-title">Teme disponibile</div>
+        <div id="themesList"></div>
+      </div>
+    </div>
+
+    <!-- CLOCK v2 -->
+    <div class="view" id="clockApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Ceas</div>
+      </div>
+      <div class="clock-big" id="clockAppTime">00:00</div>
+      <div class="clock-date-line" id="clockAppDate">—</div>
+      <div class="stopwatch-box">
+        <div style="font-size:12px;color:#888;margin-bottom:8px;">Cronometru</div>
+        <div class="stopwatch-time" id="stopwatchDisplay">00:00.00</div>
+        <div class="stopwatch-btns">
+          <button class="sw-btn" onclick="resetStopwatch()">Reset</button>
+          <button class="sw-btn go" id="swToggleBtn" onclick="toggleStopwatch()">Start</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CALENDAR v2 -->
+    <div class="view" id="calendarApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Calendar</div>
+      </div>
+      <div class="app-body">
+        <div class="cal-month-title" id="calMonthTitle"></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+    </div>
+
+    <!-- MUSIC v2 -->
+    <div class="view" id="musicApp">
+      <div class="app-header">
+        <div class="back-btn" onclick="goHome()">←</div>
+        <div class="app-title">Muzică</div>
+      </div>
+      <div class="music-art">🎵</div>
+      <div class="music-title" id="musicTitle">Goo Vibes</div>
+      <div class="music-artist" id="musicArtist">Goo-GaA Radio</div>
+      <div class="music-progress"><div class="music-progress-fill" id="musicFill"></div></div>
+      <div class="music-controls">
+        <button class="music-btn" onclick="musicPrev()">⏮</button>
+        <button class="music-btn play" id="musicPlayBtn" onclick="toggleMusic()">▶</button>
+        <button class="music-btn" onclick="musicNext()">⏭</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<div class="footer-note">Glisează în sus pe ecranul de lock • Aplicațiile sunt interactive</div>
+
+<script>
+/* ========== SAFE STORAGE (ok și în sandbox fără localStorage) ========== */
+const _memStore = {};
+let _storageAvailable = null;
+
+function canUseStorage() {
+  if (_storageAvailable !== null) return _storageAvailable;
+  try {
+    const k = '__goo_test__';
+    window.localStorage.setItem(k, '1');
+    window.localStorage.removeItem(k);
+    _storageAvailable = true;
+  } catch (e) {
+    _storageAvailable = false;
+  }
+  return _storageAvailable;
+}
+
+function storageGet(key, fallback) {
+  try {
+    if (canUseStorage()) {
+      const v = window.localStorage.getItem(key);
+      return v === null || v === undefined ? fallback : v;
+    }
+  } catch (e) {}
+  return Object.prototype.hasOwnProperty.call(_memStore, key) ? _memStore[key] : fallback;
+}
+
+function storageSet(key, value) {
+  try {
+    if (canUseStorage()) {
+      window.localStorage.setItem(key, value);
+      return;
+    }
+  } catch (e) {}
+  _memStore[key] = value;
+}
+
+/* ========== CLOCK ========== */
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const t = h + ':' + m;
+  document.getElementById('clock').textContent = t;
+  document.getElementById('lockClock').textContent = t;
+  const days = ['Duminică','Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă'];
+  const months = ['ianuarie','februarie','martie','aprilie','mai','iunie','iulie','august','septembrie','octombrie','noiembrie','decembrie'];
+  document.getElementById('lockDate').textContent = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()];
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+/* ========== NAVIGATION ========== */
+function hideAll() {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('chatView').classList.remove('active');
+  const ne = document.getElementById('notesEditor');
+  if (ne) ne.classList.remove('active');
+}
+function unlock() {
+  const lock = document.getElementById('lockScreen');
+  lock.style.transform = 'translateY(-100%)';
+  lock.style.opacity = '0';
+  setTimeout(() => {
+    lock.classList.remove('active');
+    lock.style.transform = '';
+    lock.style.opacity = '';
+    document.getElementById('homeScreen').classList.add('active');
+  }, 320);
+}
+function goHome() {
+  stopCamera();
+  hideAll();
+  document.getElementById('homeScreen').classList.add('active');
+}
+function openApp(name) {
+  if (name !== 'camera') stopCamera();
+  hideAll();
+  const map = {
+    messages: 'messagesApp', phone: 'phoneApp', camera: 'cameraApp',
+    gallery: 'galleryApp', browser: 'browserApp', settings: 'settingsApp',
+    about: 'aboutApp', ai: 'aiApp', notes: 'notesApp', store: 'storeApp',
+    calc: 'calcApp', weather: 'weatherApp', restart: 'restartApp', themes: 'themesApp',
+    clock: 'clockApp', calendar: 'calendarApp', music: 'musicApp'
+  };
+  if (!map[name]) return;
+  // Aplicațiile din store trebuie instalate
+  if ((name === 'calc' || name === 'weather' || name === 'restart' || name === 'themes') && !installedApps[name]) {
+    showToast('Instalează aplicația din App Store');
+    return;
+  }
+  // Aplicații exclusive v2.0
+  if ((name === 'clock' || name === 'calendar' || name === 'music') && getOsVersion() !== '2.0') {
+    showToast('Disponibil după update la v2.0');
+    return;
+  }
+  document.getElementById(map[name]).classList.add('active');
+  if (name === 'gallery') renderGallery();
+  if (name === 'messages') renderMessages();
+  if (name === 'camera') onOpenCamera();
+  if (name === 'notes') openNotesApp();
+  if (name === 'store') openStore();
+  if (name === 'weather') refreshWeather();
+  if (name === 'calc') { calcExpr = ''; calcValue = '0'; updateCalcDisplay(); }
+  if (name === 'restart') {
+    document.getElementById('restartMain').classList.remove('hide');
+    document.getElementById('restartLoading').classList.remove('active');
+  }
+  if (name === 'themes') openThemesApp();
+  if (name === 'about') refreshAboutVersionUI();
+  if (name === 'clock') startClockApp();
+  if (name === 'calendar') renderCalendar();
+  if (name === 'music') { /* ok */ }
+}
+
+/* ========== SWIPE TO UNLOCK ========== */
+(function() {
+  const lock = document.getElementById('lockScreen');
+  let startY = 0, currentY = 0, dragging = false;
+
+  function onStart(y) {
+    if (!lock.classList.contains('active')) return;
+    startY = y;
+    currentY = y;
+    dragging = true;
+    lock.classList.add('dragging');
+  }
+  function onMove(y) {
+    if (!dragging) return;
+    currentY = y;
+    const delta = startY - currentY;
+    if (delta > 0) {
+      lock.style.transform = 'translateY(' + (-delta) + 'px)';
+      lock.style.opacity = Math.max(0.3, 1 - delta / 300);
+    }
+  }
+  function onEnd() {
+    if (!dragging) return;
+    dragging = false;
+    lock.classList.remove('dragging');
+    const delta = startY - currentY;
+    if (delta > 80) {
+      unlock();
+    } else {
+      lock.style.transition = 'transform 0.3s, opacity 0.3s';
+      lock.style.transform = '';
+      lock.style.opacity = '';
+      setTimeout(() => { lock.style.transition = ''; }, 300);
+    }
+  }
+
+  // Touch
+  lock.addEventListener('touchstart', e => onStart(e.touches[0].clientY), {passive:true});
+  lock.addEventListener('touchmove', e => onMove(e.touches[0].clientY), {passive:true});
+  lock.addEventListener('touchend', onEnd);
+
+  // Mouse
+  lock.addEventListener('mousedown', e => onStart(e.clientY));
+  window.addEventListener('mousemove', e => { if (dragging) onMove(e.clientY); });
+  window.addEventListener('mouseup', onEnd);
+})();
+
+/* ========== TOAST ========== */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ========== MESSAGES ========== */
+const contacts = [
+  { name: 'Ana', avatar: 'A', color: '#4285f4', preview: 'Hei, ai văzut noul Goo-GaA?', time: '10:22',
+    msgs: [
+      { from: 'them', text: 'Hei! Cum e telefonul nou?' },
+      { from: 'me', text: 'Super! Camera e incredibilă 🔥' },
+      { from: 'them', text: 'Hei, ai văzut noul Goo-GaA?' }
+    ]},
+  { name: 'Mihai', avatar: 'M', color: '#ea4335', preview: 'Camera e fantastică 🔥', time: 'Ieri',
+    msgs: [
+      { from: 'them', text: 'Trimite-mi o poză cu telefonul!' },
+      { from: 'me', text: 'Ok, stai un pic...' },
+      { from: 'them', text: 'Camera e fantastică 🔥' }
+    ]},
+  { name: 'Goo-GaA Support', avatar: 'G', color: '#fbbc04', preview: 'Bine ai venit pe Goo-GaA OS!', time: 'Luni',
+    msgs: [
+      { from: 'them', text: 'Bine ai venit pe Goo-GaA OS!' },
+      { from: 'them', text: 'Dacă ai întrebări, scrie-ne oricând.' }
+    ]}
+];
+let currentChat = null;
+
+function renderMessages() {
+  const list = document.getElementById('msgList');
+  list.innerHTML = contacts.map((c, i) => `
+    <div class="msg-item" onclick="openChat(${i})">
+      <div class="msg-avatar" style="background:${c.color}">${c.avatar}</div>
+      <div class="msg-info">
+        <div class="msg-name">${c.name}</div>
+        <div class="msg-preview">${c.preview}</div>
+      </div>
+      <div class="msg-time">${c.time}</div>
+    </div>
+  `).join('');
+}
+
+function openChat(i) {
+  currentChat = i;
+  const c = contacts[i];
+  document.getElementById('chatName').textContent = c.name;
+  const box = document.getElementById('chatMessages');
+  box.innerHTML = c.msgs.map(m =>
+    `<div class="bubble ${m.from === 'me' ? 'me' : 'them'}">${m.text}</div>`
+  ).join('');
+  document.getElementById('chatView').classList.add('active');
+  box.scrollTop = box.scrollHeight;
+}
+
+function closeChat() {
+  document.getElementById('chatView').classList.remove('active');
+  currentChat = null;
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text || currentChat === null) return;
+  contacts[currentChat].msgs.push({ from: 'me', text });
+  contacts[currentChat].preview = text;
+  const box = document.getElementById('chatMessages');
+  box.innerHTML += `<div class="bubble me">${text}</div>`;
+  input.value = '';
+  box.scrollTop = box.scrollHeight;
+  // Fake reply
+  setTimeout(() => {
+    const replies = ['Ok! 👍', 'Interesant...', 'Haha, da!', 'Perfect!', 'Hai să vorbim mai târziu.', '👍'];
+    const r = replies[Math.floor(Math.random() * replies.length)];
+    contacts[currentChat].msgs.push({ from: 'them', text: r });
+    contacts[currentChat].preview = r;
+    box.innerHTML += `<div class="bubble them">${r}</div>`;
+    box.scrollTop = box.scrollHeight;
+  }, 900 + Math.random() * 800);
+}
+
+/* ========== PHONE ========== */
+let dialNumber = '';
+function dial(n) {
+  if (dialNumber.length < 15) {
+    dialNumber += n;
+    document.getElementById('dialDisplay').textContent = dialNumber;
+  }
+}
+function deleteDigit() {
+  dialNumber = dialNumber.slice(0, -1);
+  document.getElementById('dialDisplay').textContent = dialNumber;
+}
+function makeCall() {
+  if (!dialNumber) {
+    showToast('Introdu un număr');
+    return;
+  }
+  showToast('Se apelează ' + dialNumber + '...');
+  setTimeout(() => showToast('Apel terminat'), 2500);
+}
+
+/* ========== CAMERA & GALLERY ========== */
+let photos = []; // { dataUrl, time }
+let cameraStream = null;
+let cameraFacing = 'user'; // 'user' = frontal, 'environment' = spate
+let cameraReady = false;
+
+function onOpenCamera() {
+  // Dacă avem deja stream activ, arată-l
+  if (cameraStream && cameraReady) {
+    showLiveCamera();
+    return;
+  }
+  // Altfel arată ecranul de permisiune
+  showPermissionScreen();
+}
+
+function showPermissionScreen() {
+  cameraReady = false;
+  document.getElementById('cameraVideo').classList.remove('active');
+  document.getElementById('cameraPlaceholder').classList.add('active');
+  document.getElementById('permBox').style.display = 'block';
+  document.getElementById('camDenied').style.display = 'none';
+  document.getElementById('shutterBtn').classList.add('disabled');
+  updatePhotoCount();
+}
+
+function showLiveCamera() {
+  document.getElementById('cameraPlaceholder').classList.remove('active');
+  document.getElementById('cameraVideo').classList.add('active');
+  document.getElementById('shutterBtn').classList.remove('disabled');
+  cameraReady = true;
+  updatePhotoCount();
+}
+
+function showDeniedScreen() {
+  document.getElementById('cameraVideo').classList.remove('active');
+  document.getElementById('cameraPlaceholder').classList.add('active');
+  document.getElementById('permBox').style.display = 'none';
+  document.getElementById('camDenied').style.display = 'block';
+  document.getElementById('shutterBtn').classList.add('disabled');
+  cameraReady = false;
+}
+
+async function allowCamera() {
+  try {
+    stopCamera();
+    const constraints = {
+      video: {
+        facingMode: { ideal: cameraFacing },
+        width: { ideal: 640 },
+        height: { ideal: 480 }
+      },
+      audio: false
+    };
+    cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+    const video = document.getElementById('cameraVideo');
+
+    // Forțează redare inline (fără fullscreen nativ)
+    video.setAttribute('playsinline', 'true');
+    video.setAttribute('webkit-playsinline', 'true');
+    video.setAttribute('muted', 'true');
+    video.setAttribute('autoplay', 'true');
+    video.muted = true;
+    video.playsInline = true;
+    video.disablePictureInPicture = true;
+    if (video.controlsList) {
+      try { video.controlsList.add('nofullscreen', 'nodownload', 'noremoteplayback'); } catch (e) {}
+    }
+
+    video.srcObject = cameraStream;
+    video.style.transform = cameraFacing === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
+
+    // Ieși din fullscreen dacă browserul a intrat accidental
+    exitAnyFullscreen();
+
+    await video.play();
+    showLiveCamera();
+    exitAnyFullscreen();
+    showToast('Cameră activă 📷');
+  } catch (err) {
+    console.error(err);
+    showDeniedScreen();
+    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      showToast('Permisiune refuzată');
+    } else if (err.name === 'NotFoundError') {
+      showToast('Nicio cameră găsită');
+    } else {
+      showToast('Eroare cameră: ' + (err.message || err.name));
+    }
+  }
+}
+
+function exitAnyFullscreen() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+  } catch (e) {}
+  const video = document.getElementById('cameraVideo');
+  if (video && video.webkitDisplayingFullscreen) {
+    try { video.webkitExitFullscreen(); } catch (e) {}
+  }
+}
+
+function denyCamera() {
+  showDeniedScreen();
+  showToast('Acces la cameră refuzat');
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+  const video = document.getElementById('cameraVideo');
+  video.srcObject = null;
+  video.classList.remove('active');
+  cameraReady = false;
+}
+
+function closeCamera() {
+  // Nu oprim neapărat stream-ul ca să poată reveni rapid,
+  // dar oprim când ieșim din app ca să eliberăm camera
+  stopCamera();
+  goHome();
+}
+
+async function switchCamera() {
+  if (!cameraReady && !cameraStream) {
+    showToast('Activează mai întâi camera');
+    return;
+  }
+  cameraFacing = cameraFacing === 'user' ? 'environment' : 'user';
+  showToast(cameraFacing === 'user' ? 'Cameră frontală' : 'Cameră spate');
+  await allowCamera();
+}
+
+let takingPhoto = false;
+function takePhoto() {
+  if (takingPhoto) return;
+  if (!cameraReady || !cameraStream) {
+    showToast('Activează camera mai întâi');
+    return;
+  }
+  const video = document.getElementById('cameraVideo');
+  // Nu captura dacă video-ul nu rulează încă (evită „ultimul cadru” invalid)
+  if (!video || video.readyState < 2 || !video.videoWidth) {
+    showToast('Așteaptă camera...');
+    return;
+  }
+
+  takingPhoto = true;
+  const canvas = document.getElementById('captureCanvas');
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  ctx.save();
+  if (cameraFacing === 'user') {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0, w, h);
+  ctx.restore();
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+  photos.unshift({
+    dataUrl: dataUrl,
+    time: new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })
+  });
+
+  const flash = document.getElementById('flash');
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+
+  updatePhotoCount();
+  showToast('Poză salvată în Galerie 📸');
+  setTimeout(() => { takingPhoto = false; }, 400);
+}
+
+function updatePhotoCount() {
+  document.getElementById('photoCount').textContent = photos.length + ' poze';
+}
+
+function renderGallery() {
+  const grid = document.getElementById('galleryGrid');
+  if (photos.length === 0) {
+    grid.innerHTML = '<div class="empty-gallery" style="grid-column:1/-1">Nicio poză încă.<br>Deschide Camera și apasă Permite, apoi fă o poză!</div>';
+    return;
+  }
+  grid.innerHTML = photos.map((p, i) =>
+    `<div class="gallery-item" onclick="viewPhoto(${i})"><img src="${p.dataUrl}" alt="Poză ${i+1}"></div>`
+  ).join('');
+  updatePhotoCount();
+}
+
+function viewPhoto(i) {
+  const p = photos[i];
+  if (!p) return;
+  document.getElementById('viewerImg').src = p.dataUrl;
+  document.getElementById('viewerInfo').textContent = 'Poză · ' + p.time;
+  document.getElementById('photoViewer').classList.add('active');
+}
+
+function closePhotoViewer() {
+  document.getElementById('photoViewer').classList.remove('active');
+}
+
+/* ========== BROWSER ========== */
+function doSearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) return;
+  document.getElementById('browserUrl').value = 'https://www.goo-gaa.com/search?q=' + encodeURIComponent(q);
+  const res = document.getElementById('searchResults');
+  res.classList.add('active');
+  res.innerHTML = `
+    <div class="result-item"><h4>Goo-GaA OS – Wikipedia</h4><p>Goo-GaA OS este un sistem de operare mobil fictional...</p></div>
+    <div class="result-item"><h4>${q} – Rezultate Goo-GaA</h4><p>Am găsit aproximativ 1.240.000 rezultate pentru „${q}”.</p></div>
+    <div class="result-item"><h4>Goo-GaA Store</h4><p>Aplicații, jocuri și multe altele pentru telefonul tău.</p></div>
+  `;
+  showToast('Căutare: ' + q);
+}
+
+/* ========== SETTINGS ========== */
+function toggleSwitch(el) {
+  el.classList.toggle('on');
+  const label = el.parentElement.querySelector('span').textContent;
+  showToast(label + (el.classList.contains('on') ? ': Activat' : ': Dezactivat'));
+}
+
+/* ========== NOTES ========== */
+let notes = [];
+let currentNoteId = null;
+
+function loadNotes() {
+  try {
+    const raw = storageGet('goo_gaa_notes', null);
+    notes = raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    notes = [];
+  }
+}
+
+function persistNotes() {
+  storageSet('goo_gaa_notes', JSON.stringify(notes));
+}
+
+function openNotesApp() {
+  loadNotes();
+  showNotesList();
+}
+
+function showNotesList() {
+  document.getElementById('notesEditor').classList.remove('active');
+  currentNoteId = null;
+  renderNotesList();
+}
+
+function renderNotesList() {
+  const list = document.getElementById('notesList');
+  if (!notes.length) {
+    list.innerHTML = '<div class="notes-empty">Nicio notiță încă.<br>Apasă + ca să creezi una.</div>';
+    return;
+  }
+  // Sort by updated desc
+  const sorted = [...notes].sort((a, b) => b.updated - a.updated);
+  list.innerHTML = sorted.map(n => {
+    const preview = (n.body || '').replace(/\n/g, ' ').trim() || 'Fără conținut';
+    const title = n.title || 'Fără titlu';
+    const d = new Date(n.updated);
+    const timeStr = d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }) +
+      ' · ' + d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+    return `<div class="note-card" onclick="editNote('${n.id}')">
+      <div class="note-card-title">${escapeHtml(title)}</div>
+      <div class="note-card-preview">${escapeHtml(preview)}</div>
+      <div class="note-card-time">${timeStr}</div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function newNote() {
+  currentNoteId = null;
+  document.getElementById('noteTitle').value = '';
+  document.getElementById('noteBody').value = '';
+  document.getElementById('noteMeta').textContent = 'Notiță nouă';
+  document.getElementById('noteDeleteBtn').style.display = 'none';
+  document.getElementById('notesEditor').classList.add('active');
+  setTimeout(() => document.getElementById('noteTitle').focus(), 100);
+}
+
+function editNote(id) {
+  const n = notes.find(x => x.id === id);
+  if (!n) return;
+  currentNoteId = id;
+  document.getElementById('noteTitle').value = n.title || '';
+  document.getElementById('noteBody').value = n.body || '';
+  const d = new Date(n.updated);
+  document.getElementById('noteMeta').textContent =
+    'Actualizat ' + d.toLocaleDateString('ro-RO') + ' ' +
+    d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('noteDeleteBtn').style.display = 'block';
+  document.getElementById('notesEditor').classList.add('active');
+}
+
+function saveNote() {
+  const title = document.getElementById('noteTitle').value.trim();
+  const body = document.getElementById('noteBody').value.trim();
+  if (!title && !body) {
+    showToast('Scrie ceva înainte să salvezi');
+    return;
+  }
+  const now = Date.now();
+  if (currentNoteId) {
+    const n = notes.find(x => x.id === currentNoteId);
+    if (n) {
+      n.title = title;
+      n.body = body;
+      n.updated = now;
+    }
+  } else {
+    const id = 'n_' + now + '_' + Math.random().toString(36).slice(2, 7);
+    notes.push({ id, title, body, created: now, updated: now });
+    currentNoteId = id;
+  }
+  persistNotes();
+  document.getElementById('noteDeleteBtn').style.display = 'block';
+  const d = new Date(now);
+  document.getElementById('noteMeta').textContent =
+    'Salvat ' + d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  showToast('Notiță salvată ✓');
+}
+
+function deleteCurrentNote() {
+  if (!currentNoteId) return;
+  if (!confirm('Ștergi această notiță?')) return;
+  notes = notes.filter(n => n.id !== currentNoteId);
+  persistNotes();
+  showToast('Notiță ștearsă');
+  showNotesList();
+}
+
+/* ========== AI ========== */
+const aiReplies = {
+  default: [
+    'Interesant! Spune-mi mai multe.',
+    'Pe Goo-GaA OS totul e posibil ✨',
+    'Pot să te ajut cu setări, cameră sau orice altceva.',
+    'Haha, bună întrebare!',
+    'Verific... Da, pot face asta.',
+    'Telefonul tău Goo-GaA e pregătit pentru orice.'
+  ],
+  greetings: ['Salut! Cu ce te pot ajuta?', 'Hey! Bine ai venit pe Goo-GaA.', 'Bună! Sunt Goo AI.'],
+  camera: ['Camera are 3 lentile și 50MP. Poți face poze din aplicația Cameră!', 'Deschide Camera și apasă pe butonul alb ca să faci o poză.'],
+  battery: ['Bateria e la 87%. Ar trebui să țină încă ~6 ore de folosire normală.'],
+  help: ['Poți: deschide aplicații, face poze, scrie mesaje, căuta pe Browser sau vorbi cu mine.']
+};
+
+function sendAI() {
+  const input = document.getElementById('aiInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const box = document.getElementById('aiMessages');
+  box.innerHTML += `<div class="ai-bubble user">${text}</div>`;
+  input.value = '';
+  box.scrollTop = box.scrollHeight;
+
+  setTimeout(() => {
+    const lower = text.toLowerCase();
+    let reply;
+    if (/salut|bună|hey|hello|hi/.test(lower)) reply = aiReplies.greetings[Math.floor(Math.random()*aiReplies.greetings.length)];
+    else if (/camer|poz|foto/.test(lower)) reply = aiReplies.camera[Math.floor(Math.random()*aiReplies.camera.length)];
+    else if (/bater|battery/.test(lower)) reply = aiReplies.battery[0];
+    else if (/ajutor|help|cum/.test(lower)) reply = aiReplies.help[0];
+    else reply = aiReplies.default[Math.floor(Math.random()*aiReplies.default.length)];
+    box.innerHTML += `<div class="ai-bubble bot">${reply}</div>`;
+    box.scrollTop = box.scrollHeight;
+  }, 600 + Math.random()*600);
+}
+
+/* ========== APP STORE ========== */
+const catalog = [
+  {
+    id: 'calc',
+    name: 'Calculator',
+    desc: 'Calculator simplu și rapid',
+    meta: 'Utilitare · 2.1 MB',
+    icon: '🧮',
+    color: 'linear-gradient(135deg,#5f6368,#3c4043)'
+  },
+  {
+    id: 'weather',
+    name: 'Vremea',
+    desc: 'Prognoză meteo pentru orașul tău',
+    meta: 'Vreme · 4.8 MB',
+    icon: '🌤️',
+    color: 'linear-gradient(135deg,#4285f4,#1a73e8)'
+  },
+  {
+    id: 'restart',
+    name: 'Restart Goo-GaA',
+    desc: 'Repornește sistemul de operare',
+    meta: 'Sistem · 1.0 MB',
+    icon: '🔄',
+    color: 'linear-gradient(135deg,#ea4335,#c5221f)'
+  },
+  {
+    id: 'themes',
+    name: 'Themes',
+    desc: 'Iconițe și fundaluri personalizate',
+    meta: 'Personalizare · 8.4 MB',
+    icon: '🎨',
+    color: 'linear-gradient(135deg,#c084fc,#7c3aed)'
+  }
+];
+
+let installedApps = {};
+try {
+  installedApps = JSON.parse(storageGet('goo_gaa_installed', '{}') || '{}');
+} catch (e) { installedApps = {}; }
+
+function saveInstalled() {
+  storageSet('goo_gaa_installed', JSON.stringify(installedApps));
+}
+
+function openStore() {
+  const loading = document.getElementById('storeLoading');
+  const content = document.getElementById('storeContent');
+  loading.classList.remove('hide');
+  content.classList.remove('ready');
+  renderStoreList();
+
+  // Loading „Se conectează la Google Play”
+  setTimeout(() => {
+    loading.classList.add('hide');
+    setTimeout(() => {
+      content.classList.add('ready');
+    }, 50);
+  }, 1800);
+}
+
+function renderStoreList() {
+  const list = document.getElementById('storeAppList');
+  list.innerHTML = catalog.map(app => {
+    const inst = !!installedApps[app.id];
+    return `<div class="store-app-card">
+      <div class="store-app-icon" style="background:${app.color}">${app.icon}</div>
+      <div class="store-app-info">
+        <div class="store-app-name">${app.name}</div>
+        <div class="store-app-desc">${app.desc}</div>
+        <div class="store-app-meta">${app.meta}</div>
+      </div>
+      <button class="install-btn ${inst ? 'installed' : ''}" id="btn-${app.id}"
+        onclick="${inst ? `openApp('${app.id}')` : `installApp('${app.id}')`}">
+        ${inst ? 'Deschide' : 'Instalează'}
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function installApp(id) {
+  const btn = document.getElementById('btn-' + id);
+  if (!btn || installedApps[id]) return;
+  btn.classList.add('installing');
+  btn.textContent = '...';
+  let pct = 0;
+  const iv = setInterval(() => {
+    pct += 20 + Math.floor(Math.random() * 25);
+    if (pct >= 100) {
+      clearInterval(iv);
+      installedApps[id] = true;
+      saveInstalled();
+      btn.classList.remove('installing');
+      btn.classList.add('installed');
+      btn.textContent = 'Deschide';
+      btn.setAttribute('onclick', `openApp('${id}')`);
+      renderInstalledHomeIcons();
+      const app = catalog.find(a => a.id === id);
+      showToast((app ? app.name : 'Aplicația') + ' instalată ✓');
+    } else {
+      btn.textContent = pct + '%';
+    }
+  }, 280);
+}
+
+function renderInstalledHomeIcons() {
+  const slot = document.getElementById('installedAppsSlot');
+  if (!slot) return;
+  slot.innerHTML = catalog.filter(a => installedApps[a.id]).map(app => `
+    <div class="app" onclick="openApp('${app.id}')">
+      <div class="app-icon" style="background:${app.color}">${app.icon}</div>
+      <div class="app-name">${app.name}</div>
+    </div>
+  `).join('');
+}
+
+/* ========== CALCULATOR ========== */
+let calcExpr = '';
+let calcValue = '0';
+
+function updateCalcDisplay() {
+  document.getElementById('calcExpr').textContent = calcExpr;
+  document.getElementById('calcResult').textContent = calcValue;
+}
+
+function calcClear() {
+  calcExpr = '';
+  calcValue = '0';
+  updateCalcDisplay();
+}
+
+function calcInput(ch) {
+  if (calcValue === 'Eroare') calcClear();
+  if (ch === '.' && calcValue.includes('.') && !/[+\-*/(]$/.test(calcExpr)) {
+    // already has decimal in current number
+    const parts = calcExpr.split(/[+\-*/()]/);
+    if (parts[parts.length - 1].includes('.')) return;
+  }
+  if ('0123456789.'.includes(ch)) {
+    if (calcValue === '0' && ch !== '.') {
+      calcValue = ch;
+      calcExpr = calcExpr.replace(/[\d.]*$/, '') + ch;
+    } else {
+      if (/[=]$/.test(calcExpr)) {
+        calcExpr = ch;
+        calcValue = ch;
+      } else {
+        calcExpr += ch;
+        const parts = calcExpr.split(/[+\-*/()]/);
+        calcValue = parts[parts.length - 1] || '0';
+      }
+    }
+  } else {
+    // operator
+    if (/[=]$/.test(calcExpr)) {
+      calcExpr = calcValue + ch;
+    } else if (/[+\-*/.]$/.test(calcExpr)) {
+      calcExpr = calcExpr.slice(0, -1) + ch;
+    } else {
+      calcExpr += ch;
+    }
+  }
+  updateCalcDisplay();
+}
+
+function calcBack() {
+  if (!calcExpr) return;
+  calcExpr = calcExpr.slice(0, -1);
+  const parts = calcExpr.split(/[+\-*/()]/);
+  calcValue = parts[parts.length - 1] || '0';
+  updateCalcDisplay();
+}
+
+function calcEquals() {
+  if (!calcExpr) return;
+  try {
+    let expr = calcExpr.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+    // sanitize: only allowed chars
+    if (!/^[\d+\-*/().\s]+$/.test(expr)) throw new Error('bad');
+    // eslint-disable-next-line no-new-func
+    const result = Function('"use strict"; return (' + expr + ')')();
+    if (!isFinite(result)) throw new Error('inf');
+    calcValue = String(Math.round(result * 1e10) / 1e10);
+    calcExpr = calcValue;
+  } catch (e) {
+    calcValue = 'Eroare';
+    calcExpr = '';
+  }
+  updateCalcDisplay();
+}
+
+/* ========== WEATHER ========== */
+const weatherData = [
+  { city: 'București', icon: '☀️', temp: 24, desc: 'Însorit', hum: 45, wind: 12, feel: 26 },
+  { city: 'București', icon: '⛅', temp: 21, desc: 'Parțial noros', hum: 55, wind: 15, feel: 22 },
+  { city: 'București', icon: '🌧️', temp: 17, desc: 'Ploaie ușoară', hum: 78, wind: 20, feel: 15 },
+  { city: 'București', icon: '🌤️', temp: 26, desc: 'Senin', hum: 40, wind: 8, feel: 27 },
+  { city: 'București', icon: '❄️', temp: 2, desc: 'Ninsoare', hum: 85, wind: 18, feel: -1 }
+];
+
+function refreshWeather() {
+  const w = weatherData[Math.floor(Math.random() * weatherData.length)];
+  document.getElementById('weatherCity').textContent = w.city;
+  document.getElementById('weatherIcon').textContent = w.icon;
+  document.getElementById('weatherTemp').textContent = w.temp + '°';
+  document.getElementById('weatherDesc').textContent = w.desc;
+  document.getElementById('weatherHum').textContent = w.hum + '%';
+  document.getElementById('weatherWind').textContent = w.wind + ' km/h';
+  document.getElementById('weatherFeel').textContent = w.feel + '°';
+  showToast('Vreme actualizată');
+}
+
+/* ========== THEMES ========== */
+const themePacks = [
+  {
+    id: 'default',
+    name: 'Goo Classic',
+    desc: 'Albastru original',
+    wallpaper: 'radial-gradient(ellipse at 30% 20%, rgba(66,133,244,0.45) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(52,168,83,0.3) 0%, transparent 50%), linear-gradient(160deg, #0d47a1, #1565c0, #1976d2)',
+    icons: null // păstrează default
+  },
+  {
+    id: 'sunset',
+    name: 'Sunset Glow',
+    desc: 'Portocaliu & roz cald',
+    wallpaper: 'radial-gradient(ellipse at 20% 30%, rgba(251,146,60,0.5) 0%, transparent 50%), radial-gradient(ellipse at 80% 70%, rgba(244,63,94,0.4) 0%, transparent 55%), linear-gradient(160deg, #7c2d12, #9a3412, #c2410c)',
+    icons: {
+      messages: { emoji: '💌', bg: 'linear-gradient(135deg,#f97316,#ef4444)' },
+      phone: { emoji: '📱', bg: 'linear-gradient(135deg,#fb923c,#f43f5e)' },
+      camera: { emoji: '📸', bg: 'linear-gradient(135deg,#f59e0b,#ea580c)' },
+      gallery: { emoji: '🌅', bg: 'linear-gradient(135deg,#fb7185,#e11d48)' },
+      browser: { emoji: '🔥', bg: 'linear-gradient(135deg,#f97316,#dc2626)' },
+      settings: { emoji: '⚡', bg: 'linear-gradient(135deg,#fbbf24,#f97316)' },
+      about: { emoji: '✨', bg: 'linear-gradient(135deg,#fb923c,#f43f5e)' },
+      ai: { emoji: '🌟', bg: 'linear-gradient(135deg,#fde047,#f97316)' },
+      notes: { emoji: '📜', bg: 'linear-gradient(135deg,#fdba74,#ea580c)' },
+      store: { emoji: '🎁', bg: 'linear-gradient(135deg,#fb7185,#e11d48)' }
+    }
+  },
+  {
+    id: 'ocean',
+    name: 'Ocean Deep',
+    desc: 'Albastru marin & cyan',
+    wallpaper: 'radial-gradient(ellipse at 40% 20%, rgba(34,211,238,0.35) 0%, transparent 50%), radial-gradient(ellipse at 60% 80%, rgba(59,130,246,0.4) 0%, transparent 50%), linear-gradient(160deg, #0c4a6e, #075985, #0369a1)',
+    icons: {
+      messages: { emoji: '🌊', bg: 'linear-gradient(135deg,#06b6d4,#0284c7)' },
+      phone: { emoji: '📞', bg: 'linear-gradient(135deg,#22d3ee,#0369a1)' },
+      camera: { emoji: '🪸', bg: 'linear-gradient(135deg,#67e8f9,#0e7490)' },
+      gallery: { emoji: '🖼️', bg: 'linear-gradient(135deg,#38bdf8,#1d4ed8)' },
+      browser: { emoji: '🧭', bg: 'linear-gradient(135deg,#0ea5e9,#1e40af)' },
+      settings: { emoji: '⚙️', bg: 'linear-gradient(135deg,#7dd3fc,#0369a1)' },
+      about: { emoji: '💎', bg: 'linear-gradient(135deg,#22d3ee,#2563eb)' },
+      ai: { emoji: '🔮', bg: 'linear-gradient(135deg,#67e8f9,#3b82f6)' },
+      notes: { emoji: '📝', bg: 'linear-gradient(135deg,#38bdf8,#0284c7)' },
+      store: { emoji: '🛍️', bg: 'linear-gradient(135deg,#06b6d4,#1d4ed8)' }
+    }
+  },
+  {
+    id: 'neon',
+    name: 'Neon Night',
+    desc: 'Mov & neon pe negru',
+    wallpaper: 'radial-gradient(ellipse at 30% 25%, rgba(168,85,247,0.45) 0%, transparent 50%), radial-gradient(ellipse at 75% 75%, rgba(236,72,153,0.35) 0%, transparent 50%), linear-gradient(160deg, #0f0a1a, #1a0a2e, #2e1065)',
+    icons: {
+      messages: { emoji: '💜', bg: 'linear-gradient(135deg,#a855f7,#ec4899)' },
+      phone: { emoji: '☎️', bg: 'linear-gradient(135deg,#c084fc,#db2777)' },
+      camera: { emoji: '🎬', bg: 'linear-gradient(135deg,#e879f9,#a21caf)' },
+      gallery: { emoji: '👾', bg: 'linear-gradient(135deg,#f0abfc,#c026d3)' },
+      browser: { emoji: '🌐', bg: 'linear-gradient(135deg,#d946ef,#7c3aed)' },
+      settings: { emoji: '🎛️', bg: 'linear-gradient(135deg,#a78bfa,#9333ea)' },
+      about: { emoji: '🌙', bg: 'linear-gradient(135deg,#c084fc,#6d28d9)' },
+      ai: { emoji: '✨', bg: 'linear-gradient(135deg,#e879f9,#7c3aed)' },
+      notes: { emoji: '📒', bg: 'linear-gradient(135deg,#f0abfc,#a855f7)' },
+      store: { emoji: '🛒', bg: 'linear-gradient(135deg,#d946ef,#6b21a8)' }
+    }
+  },
+  {
+    id: 'forest',
+    name: 'Forest Zen',
+    desc: 'Verde natural & calm',
+    wallpaper: 'radial-gradient(ellipse at 25% 30%, rgba(74,222,128,0.35) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(34,197,94,0.3) 0%, transparent 50%), linear-gradient(160deg, #14532d, #166534, #15803d)',
+    icons: {
+      messages: { emoji: '🍃', bg: 'linear-gradient(135deg,#4ade80,#16a34a)' },
+      phone: { emoji: '📞', bg: 'linear-gradient(135deg,#22c55e,#15803d)' },
+      camera: { emoji: '📷', bg: 'linear-gradient(135deg,#86efac,#059669)' },
+      gallery: { emoji: '🌿', bg: 'linear-gradient(135deg,#34d399,#047857)' },
+      browser: { emoji: '🌍', bg: 'linear-gradient(135deg,#4ade80,#0d9488)' },
+      settings: { emoji: '⚙️', bg: 'linear-gradient(135deg,#6ee7b7,#166534)' },
+      about: { emoji: '🌳', bg: 'linear-gradient(135deg,#22c55e,#065f46)' },
+      ai: { emoji: '🦋', bg: 'linear-gradient(135deg,#a3e635,#16a34a)' },
+      notes: { emoji: '📗', bg: 'linear-gradient(135deg,#86efac,#15803d)' },
+      store: { emoji: '🛍️', bg: 'linear-gradient(135deg,#4ade80,#047857)' }
+    }
+  }
+];
+
+let activeThemeId = storageGet('goo_gaa_theme', 'default') || 'default';
+const defaultIconSnapshot = [];
+
+function snapshotDefaultIcons() {
+  if (defaultIconSnapshot.length) return;
+  document.querySelectorAll('#homeScreen .app-grid > .app, #homeScreen .dock .app').forEach(app => {
+    const icon = app.querySelector('.app-icon');
+    if (!icon) return;
+    const onclick = app.getAttribute('onclick') || '';
+    const m = onclick.match(/openApp\('(\w+)'\)/);
+    defaultIconSnapshot.push({
+      el: icon,
+      appKey: m ? m[1] : null,
+      html: icon.innerHTML,
+      bg: icon.style.background
+    });
+  });
+}
+
+function openThemesApp() {
+  // Reset intro + loading
+  const intro = document.getElementById('themesIntro');
+  const load = document.getElementById('themesLoad');
+  const body = document.getElementById('themesBody');
+  intro.classList.remove('hide');
+  load.classList.remove('active', 'fadeout');
+  body.classList.remove('ready');
+  document.getElementById('themesIntroLogo').classList.remove('show');
+  document.getElementById('themesIntroTitle').classList.remove('show');
+  document.getElementById('themesIntroSub').classList.remove('show');
+
+  // Particles
+  const parts = document.getElementById('themesParticles');
+  parts.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const p = document.createElement('div');
+    p.className = 'themes-particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.top = Math.random() * 100 + '%';
+    p.style.animationDelay = (Math.random() * 2) + 's';
+    p.style.background = ['#c084fc', '#a855f7', '#e879f9', '#818cf8'][i % 4];
+    parts.appendChild(p);
+  }
+
+  // Animație intro
+  setTimeout(() => document.getElementById('themesIntroLogo').classList.add('show'), 100);
+  setTimeout(() => document.getElementById('themesIntroTitle').classList.add('show'), 200);
+  setTimeout(() => document.getElementById('themesIntroSub').classList.add('show'), 350);
+
+  // După intro → loading
+  setTimeout(() => {
+    intro.classList.add('hide');
+    load.classList.add('active');
+  }, 1800);
+
+  // După loading → listă teme
+  setTimeout(() => {
+    load.classList.add('fadeout');
+    renderThemesList();
+    setTimeout(() => {
+      load.classList.remove('active', 'fadeout');
+      body.classList.add('ready');
+    }, 400);
+  }, 3200);
+}
+
+function renderThemesList() {
+  const list = document.getElementById('themesList');
+  list.innerHTML = themePacks.map(t => {
+    const isActive = t.id === activeThemeId;
+    const iconsPreview = t.icons
+      ? Object.values(t.icons).slice(0, 4).map(ic =>
+          `<span style="background:${ic.bg}">${ic.emoji}</span>`).join('')
+      : '<span style="background:#34a853">💬</span><span style="background:#4285f4">🌐</span><span style="background:#ea4335">🖼️</span><span style="background:#fbbc04">✨</span>';
+    return `<div class="theme-card ${isActive ? 'active' : ''}" onclick="applyTheme('${t.id}')">
+      <div class="theme-preview" style="background:${t.wallpaper}">
+        <div class="theme-preview-icons">${iconsPreview}</div>
+      </div>
+      <div class="theme-card-info">
+        <div>
+          <div class="theme-card-name">${t.name}</div>
+          <div class="theme-card-desc">${t.desc}</div>
+        </div>
+        <button class="theme-apply-btn">${isActive ? 'Activă' : 'Aplică'}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function applyTheme(id) {
+  const theme = themePacks.find(t => t.id === id);
+  if (!theme) return;
+  snapshotDefaultIcons();
+  activeThemeId = id;
+  storageSet('goo_gaa_theme', id);
+
+  // Wallpaper
+  const wall = document.querySelector('#homeScreen .wallpaper');
+  if (wall) wall.style.background = theme.wallpaper;
+
+  // Icons
+  if (!theme.icons) {
+    defaultIconSnapshot.forEach(s => {
+      s.el.innerHTML = s.html;
+      s.el.style.background = s.bg;
+    });
+  } else {
+    defaultIconSnapshot.forEach(s => {
+      if (s.appKey && theme.icons[s.appKey]) {
+        const ic = theme.icons[s.appKey];
+        s.el.innerHTML = ic.emoji;
+        s.el.style.background = ic.bg;
+      }
+    });
+  }
+
+  // Installed apps keep their store icons but we could tint - leave as is
+  renderThemesList();
+  showToast('Temă aplicată: ' + theme.name + ' 🎨');
+}
+
+function restoreThemeOnLoad() {
+  snapshotDefaultIcons();
+  if (activeThemeId && activeThemeId !== 'default') {
+    const theme = themePacks.find(t => t.id === activeThemeId);
+    if (!theme) return;
+    const wall = document.querySelector('#homeScreen .wallpaper');
+    if (wall) wall.style.background = theme.wallpaper;
+    if (theme.icons) {
+      defaultIconSnapshot.forEach(s => {
+        if (s.appKey && theme.icons[s.appKey]) {
+          const ic = theme.icons[s.appKey];
+          s.el.innerHTML = ic.emoji;
+          s.el.style.background = ic.bg;
+        }
+      });
+    }
+  }
+}
+
+/* ========== RESTART / BOOT ========== */
+/* Sunet de boot – chime generat cu Web Audio API */
+let bootAudioCtx = null;
+
+function playBootSound() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!bootAudioCtx) bootAudioCtx = new AudioCtx();
+    const ctx = bootAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+
+    const now = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.value = 0.65;
+    master.connect(ctx.destination);
+
+    // Chime soft, modern (A – C# – E) + click scurt de power-on
+    const notes = [
+      { f: 440.00, t: 0.05, d: 0.75, g: 0.20 },
+      { f: 554.37, t: 0.18, d: 0.80, g: 0.16 },
+      { f: 659.25, t: 0.32, d: 1.15, g: 0.14 }
+    ];
+
+    notes.forEach(n => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.f, now + n.t);
+      g.gain.setValueAtTime(0.0001, now + n.t);
+      g.gain.exponentialRampToValueAtTime(n.g, now + n.t + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now + n.t);
+      osc.stop(now + n.t + n.d + 0.02);
+
+      const oscH = ctx.createOscillator();
+      const gH = ctx.createGain();
+      oscH.type = 'sine';
+      oscH.frequency.setValueAtTime(n.f * 2, now + n.t);
+      gH.gain.setValueAtTime(0.0001, now + n.t);
+      gH.gain.exponentialRampToValueAtTime(n.g * 0.07, now + n.t + 0.02);
+      gH.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d * 0.55);
+      oscH.connect(gH);
+      gH.connect(master);
+      oscH.start(now + n.t);
+      oscH.stop(now + n.t + n.d);
+    });
+
+    // Click scurt de pornire
+    const click = ctx.createOscillator();
+    const clickG = ctx.createGain();
+    click.type = 'sine';
+    click.frequency.setValueAtTime(1600, now);
+    click.frequency.exponentialRampToValueAtTime(500, now + 0.07);
+    clickG.gain.setValueAtTime(0.0001, now);
+    clickG.gain.exponentialRampToValueAtTime(0.05, now + 0.008);
+    clickG.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    click.connect(clickG);
+    clickG.connect(master);
+    click.start(now);
+    click.stop(now + 0.1);
+  } catch (e) {
+    console.warn('Boot sound error', e);
+  }
+}
+
+function buildBootStars() {
+  const box = document.getElementById('bootStars');
+  if (!box || box.childElementCount > 0) return;
+  for (let i = 0; i < 28; i++) {
+    const s = document.createElement('div');
+    s.className = 'boot-star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 100 + '%';
+    s.style.width = s.style.height = (1 + Math.random() * 2.5) + 'px';
+    s.style.animationDelay = (Math.random() * 2) + 's';
+    s.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    box.appendChild(s);
+  }
+}
+
+function resetBootUI() {
+  ['bootLogo','bootVersion','bootTagline','bootGlow','bootOrbit','bootBar','bootStatus','bootPulse1','bootPulse2','bootPulse3']
+    .forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('show');
+    });
+  const fill = document.getElementById('bootBarFill');
+  if (fill) fill.style.width = '0%';
+  const flash = document.getElementById('bootFlash');
+  if (flash) flash.classList.remove('bang');
+}
+
+function runSystemBoot(firstStatus) {
+  stopCamera();
+  hideAll();
+  const boot = document.getElementById('bootScreen');
+  buildBootStars();
+  resetBootUI();
+
+  // Asigură textul de versiune pe boot
+  const bootVer = document.getElementById('bootVersion');
+  if (bootVer) {
+    const info = (typeof OS_VERSIONS !== 'undefined' && OS_VERSIONS[getOsVersion()]) || { boot: 'v0.1' };
+    bootVer.textContent = info.boot || 'v0.1';
+  }
+
+  boot.classList.add('active');
+
+  setTimeout(() => { playBootSound(); }, 350);
+
+  setTimeout(() => {
+    document.getElementById('bootGlow').classList.add('show');
+  }, 200);
+
+  setTimeout(() => {
+    document.getElementById('bootPulse1').classList.add('show');
+    document.getElementById('bootPulse2').classList.add('show');
+    document.getElementById('bootPulse3').classList.add('show');
+  }, 450);
+
+  setTimeout(() => {
+    document.getElementById('bootOrbit').classList.add('show');
+  }, 700);
+
+  setTimeout(() => {
+    document.getElementById('bootLogo').classList.add('show');
+  }, 1000);
+
+  setTimeout(() => {
+    document.getElementById('bootVersion').classList.add('show');
+    document.getElementById('bootTagline').classList.add('show');
+  }, 1500);
+
+  setTimeout(() => {
+    document.getElementById('bootBar').classList.add('show');
+    document.getElementById('bootStatus').classList.add('show');
+    const statuses = [
+      firstStatus || 'Se pornește sistemul...',
+      'Se încarcă kernel-ul...',
+      'Se activează Goo AI...',
+      'Gata.'
+    ];
+    let si = 0;
+    const st = document.getElementById('bootStatus');
+    st.textContent = statuses[0];
+    const statusIv = setInterval(() => {
+      si++;
+      if (si < statuses.length) st.textContent = statuses[si];
+      else clearInterval(statusIv);
+    }, 700);
+    requestAnimationFrame(() => {
+      document.getElementById('bootBarFill').style.width = '100%';
+    });
+  }, 1800);
+
+  setTimeout(() => {
+    const flash = document.getElementById('bootFlash');
+    flash.classList.add('bang');
+    setTimeout(() => {
+      boot.classList.remove('active');
+      resetBootUI();
+      const lock = document.getElementById('lockScreen');
+      lock.style.transform = '';
+      lock.style.opacity = '';
+      lock.classList.add('active');
+      let ver = 'v0.1';
+      try {
+        ver = (OS_VERSIONS[getOsVersion()] || OS_VERSIONS['1.0']).boot;
+      } catch (e) {}
+      showToast('Goo-GaA OS ' + ver + ' pornit ✨');
+    }, 280);
+  }, 4800);
+}
+
+function startRestart() {
+  document.getElementById('restartMain').classList.add('hide');
+  document.getElementById('restartLoading').classList.add('active');
+
+  setTimeout(() => {
+    document.getElementById('restartMain').classList.remove('hide');
+    document.getElementById('restartLoading').classList.remove('active');
+    runSystemBoot('Se pornește sistemul...');
+  }, 1500);
+}
+
+/* ========== OS VERSION / UPDATE ========== */
+const OS_VERSIONS = {
+  '1.0': { label: 'Goo-GaA OS 1.0', boot: 'v0.1', build: 'Build 2026.08.15' },
+  '2.0': { label: 'Goo-GaA OS 2.0', boot: 'v2.0', build: 'Build 2026.08.15 · v2.0' }
+};
+
+function getOsVersion() {
+  return storageGet('goo_gaa_os_version', '1.0') || '1.0';
+}
+
+function setOsVersion(v) {
+  storageSet('goo_gaa_os_version', v);
+  renderV2HomeIcons();
+}
+
+/* Aplicații exclusive Goo-GaA OS v2.0 – apar pe Home doar după update */
+const v2ExclusiveApps = [
+  { id: 'clock', name: 'Ceas', icon: '🕐', color: 'linear-gradient(135deg,#5f6368,#3c4043)' },
+  { id: 'calendar', name: 'Calendar', icon: '📅', color: 'linear-gradient(135deg,#ea4335,#c5221f)' },
+  { id: 'music', name: 'Muzică', icon: '🎵', color: 'linear-gradient(135deg,#a855f7,#7c3aed)' }
+];
+
+function renderV2HomeIcons() {
+  const slot = document.getElementById('v2AppsSlot');
+  if (!slot) return;
+  if (getOsVersion() !== '2.0') {
+    slot.innerHTML = '';
+    return;
+  }
+  slot.innerHTML = v2ExclusiveApps.map(app => `
+    <div class="app" onclick="openApp('${app.id}')">
+      <div class="app-icon" style="background:${app.color}">${app.icon}</div>
+      <div class="app-name">${app.name}</div>
+    </div>
+  `).join('');
+}
+
+/* Clock app */
+let clockAppTimer = null;
+let swRunning = false;
+let swStart = 0;
+let swElapsed = 0;
+let swInterval = null;
+
+function startClockApp() {
+  const tick = () => {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const s = String(now.getSeconds()).padStart(2, '0');
+    const el = document.getElementById('clockAppTime');
+    if (el) el.textContent = h + ':' + m + ':' + s;
+    const days = ['Duminică','Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă'];
+    const months = ['ianuarie','februarie','martie','aprilie','mai','iunie','iulie','august','septembrie','octombrie','noiembrie','decembrie'];
+    const dEl = document.getElementById('clockAppDate');
+    if (dEl) dEl.textContent = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()];
+  };
+  tick();
+  if (clockAppTimer) clearInterval(clockAppTimer);
+  clockAppTimer = setInterval(tick, 250);
+}
+
+function formatSW(ms) {
+  const totalCs = Math.floor(ms / 10);
+  const cs = totalCs % 100;
+  const totalSec = Math.floor(totalCs / 100);
+  const sec = totalSec % 60;
+  const min = Math.floor(totalSec / 60);
+  return String(min).padStart(2,'0') + ':' + String(sec).padStart(2,'0') + '.' + String(cs).padStart(2,'0');
+}
+
+function toggleStopwatch() {
+  const btn = document.getElementById('swToggleBtn');
+  if (!swRunning) {
+    swRunning = true;
+    swStart = Date.now() - swElapsed;
+    swInterval = setInterval(() => {
+      swElapsed = Date.now() - swStart;
+      document.getElementById('stopwatchDisplay').textContent = formatSW(swElapsed);
+    }, 30);
+    btn.textContent = 'Stop';
+    btn.classList.remove('go');
+    btn.classList.add('stop');
+  } else {
+    swRunning = false;
+    clearInterval(swInterval);
+    btn.textContent = 'Start';
+    btn.classList.remove('stop');
+    btn.classList.add('go');
+  }
+}
+
+function resetStopwatch() {
+  swRunning = false;
+  clearInterval(swInterval);
+  swElapsed = 0;
+  document.getElementById('stopwatchDisplay').textContent = '00:00.00';
+  const btn = document.getElementById('swToggleBtn');
+  btn.textContent = 'Start';
+  btn.classList.remove('stop');
+  btn.classList.add('go');
+}
+
+/* Calendar */
+function renderCalendar() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const months = ['Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
+  document.getElementById('calMonthTitle').textContent = months[month] + ' ' + year;
+  const first = new Date(year, month, 1);
+  const startDow = first.getDay(); // 0 Sun
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const prevDays = new Date(year, month, 0).getDate();
+  let html = ['D','L','Ma','Mi','J','V','S'].map(d => `<div class="cal-dow">${d}</div>`).join('');
+  // empty/prev
+  for (let i = 0; i < startDow; i++) {
+    html += `<div class="cal-day other">${prevDays - startDow + 1 + i}</div>`;
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const isToday = d === now.getDate();
+    html += `<div class="cal-day${isToday ? ' today' : ''}">${d}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+/* Music */
+const musicTracks = [
+  { title: 'Goo Vibes', artist: 'Goo-GaA Radio' },
+  { title: 'Pixel Dreams', artist: 'GaA Beats' },
+  { title: 'Neon Night', artist: 'OS Sound' }
+];
+let musicIndex = 0;
+let musicPlaying = false;
+let musicTimer = null;
+let musicProgress = 35;
+
+function updateMusicUI() {
+  const t = musicTracks[musicIndex];
+  document.getElementById('musicTitle').textContent = t.title;
+  document.getElementById('musicArtist').textContent = t.artist;
+  document.getElementById('musicFill').style.width = musicProgress + '%';
+  document.getElementById('musicPlayBtn').textContent = musicPlaying ? '⏸' : '▶';
+}
+
+function toggleMusic() {
+  musicPlaying = !musicPlaying;
+  updateMusicUI();
+  if (musicPlaying) {
+    showToast('♪ ' + musicTracks[musicIndex].title);
+    if (musicTimer) clearInterval(musicTimer);
+    musicTimer = setInterval(() => {
+      musicProgress += 0.4;
+      if (musicProgress >= 100) {
+        musicProgress = 0;
+        musicNext();
+      }
+      document.getElementById('musicFill').style.width = musicProgress + '%';
+    }, 200);
+  } else {
+    clearInterval(musicTimer);
+  }
+}
+
+function musicNext() {
+  musicIndex = (musicIndex + 1) % musicTracks.length;
+  musicProgress = 0;
+  updateMusicUI();
+  if (musicPlaying) showToast('♪ ' + musicTracks[musicIndex].title);
+}
+
+function musicPrev() {
+  musicIndex = (musicIndex - 1 + musicTracks.length) % musicTracks.length;
+  musicProgress = 0;
+  updateMusicUI();
+  if (musicPlaying) showToast('♪ ' + musicTracks[musicIndex].title);
+}
+
+function refreshAboutVersionUI() {
+  const v = getOsVersion();
+  const info = OS_VERSIONS[v] || OS_VERSIONS['1.0'];
+  const osEl = document.getElementById('aboutOsVersion');
+  const buildEl = document.getElementById('aboutBuild');
+  const box = document.getElementById('updateBox');
+  const title = document.getElementById('updateTitle');
+  const desc = document.getElementById('updateDesc');
+  const btn = document.getElementById('updateBtn');
+  const progWrap = document.getElementById('updateProgressWrap');
+
+  if (osEl) osEl.textContent = info.label;
+  if (buildEl) buildEl.textContent = info.build;
+
+  // Boot text
+  const bootVer = document.getElementById('bootVersion');
+  if (bootVer) bootVer.textContent = info.boot;
+
+  // Iconițe v2 pe Home
+  renderV2HomeIcons();
+
+  if (!box) return;
+
+  if (v === '2.0') {
+    box.classList.add('done');
+    title.textContent = 'Sistem actualizat';
+    desc.innerHTML = 'Rulezi deja <strong>Goo-GaA OS v2.0</strong>. Ești la zi.';
+    btn.style.display = 'none';
+    if (progWrap) progWrap.style.display = 'none';
+  } else {
+    box.classList.remove('done');
+    title.textContent = 'Actualizare disponibilă';
+    desc.innerHTML = 'Goo-GaA OS <strong>v2.0</strong> este gata de instalat.';
+    btn.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Actualizează la v2.0';
+    if (progWrap) progWrap.style.display = 'none';
+    const fill = document.getElementById('updateProgressFill');
+    if (fill) fill.style.width = '0%';
+  }
+}
+
+function startOsUpdate() {
+  if (getOsVersion() === '2.0') {
+    showToast('Deja ai v2.0');
+    return;
+  }
+  const btn = document.getElementById('updateBtn');
+  const progWrap = document.getElementById('updateProgressWrap');
+  const fill = document.getElementById('updateProgressFill');
+  const txt = document.getElementById('updateProgressText');
+  btn.disabled = true;
+  btn.textContent = 'Se actualizează...';
+  progWrap.style.display = 'block';
+  let pct = 0;
+  const iv = setInterval(() => {
+    pct += 8 + Math.floor(Math.random() * 15);
+    if (pct >= 100) {
+      pct = 100;
+      clearInterval(iv);
+      fill.style.width = '100%';
+      txt.textContent = '100% · Finalizare...';
+      setTimeout(() => {
+        setOsVersion('2.0');
+        refreshAboutVersionUI();
+        txt.textContent = '100% · Se repornește...';
+        showToast('Actualizat · Se repornește...');
+        setTimeout(() => runSystemBoot('Actualizare instalată'), 600);
+      }, 500);
+    } else {
+      fill.style.width = pct + '%';
+      txt.textContent = pct + '%';
+    }
+  }, 220);
+}
+
+/* Init */
+renderMessages();
+renderGallery();
+loadNotes();
+renderInstalledHomeIcons();
+restoreThemeOnLoad();
+refreshAboutVersionUI();
+renderV2HomeIcons();
+document.addEventListener('keydown', e => { if (e.key === 'Escape') goHome(); });
+
+// Previne fullscreen pe video / document cât timp e deschisă Camera
+['fullscreenchange', 'webkitfullscreenchange'].forEach(evt => {
+  document.addEventListener(evt, () => {
+    const cam = document.getElementById('cameraApp');
+    if (cam && cam.classList.contains('active')) {
+      exitAnyFullscreen();
+    }
+  });
+});
+</script>
+</body>
+</html>
